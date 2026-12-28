@@ -284,9 +284,23 @@ class BudgetSearchAgentInput(BaseModel):
     query: str = Field("*", min_length=1)
     max_results: int = Field(30, ge=1, le=100)
     profit_margin_min: float = Field(
-        500.0, ge=0, description="Beneficio neto mínimo postventa (EUR)"
+        0.0, ge=0, description="Beneficio neto mínimo postventa (EUR)"
+    )
+    reserve_percentage: float = Field(
+        15.0, ge=0, le=50, description="Reserva de contingencia como % del capital total"
     )
     country: str = Field("ES", max_length=10)
+    min_price: float | None = Field(None, ge=0)
+    max_price: float | None = Field(None, ge=0)
+    brand: str | None = None
+    model: str | None = None
+    min_year: int | None = Field(None, ge=1900)
+    max_year: int | None = Field(None, ge=1900)
+    min_mileage: int | None = Field(None, ge=0)
+    max_mileage: int | None = Field(None, ge=0)
+    fuel_type: str | None = None
+    transmission: str | None = None
+    providers: list[str] | None = None
 
 
 class BudgetSearchAgentOutput(BaseModel):
@@ -295,6 +309,10 @@ class BudgetSearchAgentOutput(BaseModel):
     status: Literal["ok", "budget_too_low"]
     total_budget: float
     max_purchase_price: float
+    reserve_amount: float = 0.0
+    estimated_fixed_costs: float = 0.0
+    estimated_variable_costs: float = 0.0
+    reserve_percentage: float = 15.0
     query: str
     results: list[Any] = Field(default_factory=list)
     summary: Any | None = None

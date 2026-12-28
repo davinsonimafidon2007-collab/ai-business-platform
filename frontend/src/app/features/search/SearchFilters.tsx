@@ -28,7 +28,6 @@ const TRANSMISSIONS = [
 ];
 
 const PROVIDERS = [
-  { value: "", label: "Todos" },
   { value: "mobile_de", label: "Mobile.de" },
   { value: "autoscout24", label: "AutoScout24" },
 ];
@@ -57,9 +56,13 @@ export function SearchFilters({ onSearch, onBackgroundSearch, isLoading, initial
     min_year: undefined,
     max_year: undefined,
     provider: "",
+    providers: [],
     sort_by: "",
     sort_order: "desc",
     total_budget: undefined,
+    reserve_percentage: 15,
+    profit_margin_min: 0,
+    max_age_years: undefined,
   });
   const [showAdvanced, setShowAdvanced] = useState(false);
 
@@ -86,13 +89,17 @@ export function SearchFilters({ onSearch, onBackgroundSearch, isLoading, initial
       min_year: undefined,
       max_year: undefined,
       provider: "",
+      providers: [],
       sort_by: "",
       sort_order: "desc",
       total_budget: undefined,
+      reserve_percentage: 15,
+      profit_margin_min: 0,
+      max_age_years: undefined,
     });
   };
 
-  const update = (key: keyof SearchFiltersType, value: string | number | undefined) => {
+  const update = (key: keyof SearchFiltersType, value: SearchFiltersType[keyof SearchFiltersType]) => {
     setFilters((prev) => ({ ...prev, [key]: value }));
   };
 
@@ -131,6 +138,22 @@ export function SearchFilters({ onSearch, onBackgroundSearch, isLoading, initial
             placeholder="Ej: 12000"
             aria-label="Capital total disponible para la operación"
             className="mt-1 block w-full rounded-lg border border-secondary-300 bg-white px-3 py-2.5 text-sm text-secondary-900 placeholder-secondary-400 focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500 dark:border-secondary-600 dark:bg-secondary-700 dark:text-secondary-100 dark:placeholder-secondary-500"
+          />
+        </div>
+        <div className="w-full sm:w-36">
+          <label htmlFor="reserve-percentage" className="block text-sm font-medium text-secondary-700 dark:text-secondary-300">
+            Reserva (%)
+          </label>
+          <input
+            id="reserve-percentage"
+            type="number"
+            min={0}
+            max={50}
+            step={1}
+            value={filters.reserve_percentage ?? 15}
+            onChange={(e) => update("reserve_percentage", Number(e.target.value))}
+            aria-label="Porcentaje del capital reservado para imprevistos"
+            className="mt-1 block w-full rounded-lg border border-secondary-300 bg-white px-3 py-2.5 text-sm text-secondary-900 dark:border-secondary-600 dark:bg-secondary-700 dark:text-secondary-100"
           />
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -275,18 +298,53 @@ export function SearchFilters({ onSearch, onBackgroundSearch, isLoading, initial
             />
           </div>
           <div>
-            <label htmlFor="filter-provider" className="block text-sm font-medium text-secondary-700 dark:text-secondary-300">Proveedor</label>
-            <select
-              id="filter-provider"
-              value={filters.provider || ""}
-              onChange={(e) => update("provider", e.target.value)}
+            <label htmlFor="filter-max-age" className="block text-sm font-medium text-secondary-700 dark:text-secondary-300">Antigüedad máxima (años)</label>
+            <input
+              id="filter-max-age"
+              type="number"
+              min={0}
+              value={filters.max_age_years ?? ""}
+              onChange={(e) => update("max_age_years", e.target.value ? Number(e.target.value) : undefined)}
+              placeholder="Ej: 8"
               className="mt-1 block w-full rounded-lg border border-secondary-300 bg-white px-3 py-2.5 text-sm dark:border-secondary-600 dark:bg-secondary-700 dark:text-secondary-100"
-            >
-              {PROVIDERS.map((p) => (
-                <option key={p.value} value={p.value}>{p.label}</option>
-              ))}
-            </select>
+            />
           </div>
+          <div>
+            <label htmlFor="filter-min-profit" className="block text-sm font-medium text-secondary-700 dark:text-secondary-300">Beneficio neto mínimo (€)</label>
+            <input
+              id="filter-min-profit"
+              type="number"
+              min={0}
+              value={filters.profit_margin_min ?? 0}
+              onChange={(e) => update("profit_margin_min", e.target.value ? Number(e.target.value) : 0)}
+              placeholder="0"
+              className="mt-1 block w-full rounded-lg border border-secondary-300 bg-white px-3 py-2.5 text-sm dark:border-secondary-600 dark:bg-secondary-700 dark:text-secondary-100"
+            />
+          </div>
+          <fieldset>
+            <legend className="block text-sm font-medium text-secondary-700 dark:text-secondary-300">Proveedores</legend>
+            <div className="mt-2 space-y-2">
+              {PROVIDERS.map((provider) => (
+                <label key={provider.value} className="flex items-center gap-2 text-sm text-secondary-700 dark:text-secondary-300">
+                  <input
+                    type="checkbox"
+                    checked={filters.providers?.includes(provider.value) ?? false}
+                    onChange={(event) => {
+                      const selected = filters.providers ?? [];
+                      update(
+                        "providers",
+                        event.target.checked
+                          ? [...selected, provider.value]
+                          : selected.filter((item) => item !== provider.value),
+                      );
+                    }}
+                  />
+                  {provider.label}
+                </label>
+              ))}
+            </div>
+            <p className="mt-1 text-xs text-secondary-500">Sin selección se usan los proveedores configurados en el servidor.</p>
+          </fieldset>
           <div>
             <label htmlFor="filter-sort" className="block text-sm font-medium text-secondary-700 dark:text-secondary-300">Ordenar por</label>
             <select

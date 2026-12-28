@@ -94,6 +94,24 @@ class ProcessSearchOrdersJob(Job):
                         start_ts = time.perf_counter()
                         domain_request = self._build_request(order)
                         engine_result = await engine.search(domain_request)
+                        if order.total_budget is not None:
+                            from app.agents.budget_search_agent import BudgetSearchAgent
+
+                            filters = order.filters_dict()
+                            minimum_profit = float(filters.get("profit_margin_min", 0) or 0)
+                            candidates = [
+                                result
+                                for result in engine_result.results
+                                if float(getattr(result.profit_analysis, "net_profit", 0) or 0)
+                                >= minimum_profit
+                            ]
+                            candidates.sort(
+                                key=BudgetSearchAgent._risk_adjusted_profit,
+                                reverse=True,
+                            )
+                            engine_result.results = candidates[
+                                : int(filters.get("max_results", 30))
+                            ]
 
                         persist_info = await persistence.persist_engine_result(
                             user_id=order.user_id,
@@ -267,18 +285,22 @@ class ProcessSearchOrdersJob(Job):
 
         filters = order.filters_dict()
         query = order.query or filters.get("query") or "*"
+        max_year = filters.get("max_year")
+        if max_year is None and filters.get("max_age_years") is not None:
+            max_year = datetime.now(UTC).year - int(filters["max_age_years"])
 
         return SearchRequest(
             query=query,
-            max_results=int(filters.get("max_results", 30)),
+            max_results=100 if order.total_budget is not None else int(filters.get("max_results", 30)),
             providers=filters.get("providers")
             or ProviderRegistry.list_providers(),
             country=filters.get("country") or "ES",
             budget_max=order.max_purchase_price,
+            budget_min=filters.get("min_price"),
             brand=filters.get("brand"),
             model=filters.get("model"),
             min_year=filters.get("min_year"),
-            max_year=filters.get("max_year"),
+            max_year=max_year,
             min_mileage=filters.get("min_mileage"),
             max_mileage=filters.get("max_mileage"),
             fuel_type=filters.get("fuel_type"),

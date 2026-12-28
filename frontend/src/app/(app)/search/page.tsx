@@ -89,16 +89,24 @@ function SearchPageInner() {
     const payload: CreateSearchOrderRequest = {
       query: filters.query.trim() || "*",
       total_budget: filters.total_budget ?? null,
+      reserve_percentage: filters.reserve_percentage ?? 15,
+      profit_margin_min: filters.profit_margin_min ?? 0,
       filters: {
         brand: filters.brand || undefined,
         model: filters.model || undefined,
         min_year: filters.min_year,
         max_year: filters.max_year,
+        max_age_years: filters.max_age_years,
         min_mileage: filters.min_mileage,
         max_mileage: filters.max_mileage,
         fuel_type: filters.fuel_type || undefined,
         transmission: filters.transmission || undefined,
         provider: filters.provider || undefined,
+        providers: filters.providers?.length ? filters.providers : undefined,
+        min_price: filters.min_price,
+        max_price: filters.max_price,
+        reserve_percentage: filters.reserve_percentage ?? 15,
+        profit_margin_min: filters.profit_margin_min ?? 0,
         max_results: 30,
       },
     };
@@ -134,6 +142,25 @@ function SearchPageInner() {
         isLoading={searchMutation.isPending || backgroundMutation.isPending}
         initialQuery={searchParams.get("query") || undefined}
       />
+
+      {searchMutation.isSuccess && searchMutation.data.budget_analysis && (
+        <section className="rounded-lg border border-primary-200 bg-primary-50 p-4 dark:border-primary-800 dark:bg-primary-900/20" aria-label="Distribución estimada del presupuesto">
+          <h2 className="font-semibold text-primary-900 dark:text-primary-100">Presupuesto protegido y costes estimados</h2>
+          <p className="mt-1 text-xs text-primary-800 dark:text-primary-200">
+            Estimación orientativa del perfil España; impuestos y reparaciones dependen del vehículo, CO₂, vendedor y revisión presencial.
+          </p>
+          <dl className="mt-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+            <BudgetLine label="Capital total" value={searchMutation.data.budget_analysis.total_budget} />
+            <BudgetLine label="Tope de compra" value={searchMutation.data.budget_analysis.max_purchase_price} />
+            <BudgetLine label="Costes fijos" value={searchMutation.data.budget_analysis.fixed_costs} />
+            <BudgetLine label="Variables estimados" value={searchMutation.data.budget_analysis.estimated_variable_costs} />
+            <BudgetLine label={`Reserva (${searchMutation.data.budget_analysis.reserve_percentage}%)`} value={searchMutation.data.budget_analysis.reserve_amount} />
+          </dl>
+          <p className="mt-2 text-xs text-primary-800 dark:text-primary-200">
+            Candidatos ordenados por beneficio neto ajustado a confianza de mercado, riesgo y datos ausentes; no es una garantía de beneficio.
+          </p>
+        </section>
+      )}
 
       {backgroundMutation.isSuccess && backgroundOrder && (
         <div className="rounded-lg border border-blue-200 bg-blue-50 p-4 dark:border-blue-800 dark:bg-blue-900/20">
@@ -224,6 +251,7 @@ function SearchPageInner() {
           <VehicleTable
             vehicles={searchMutation.data.results}
             onSelectVehicle={setSelectedVehicle}
+            businessRanked={searchMutation.data.ranking_mode === "risk_adjusted_net_profit"}
           />
         </>
       )}
@@ -233,6 +261,17 @@ function SearchPageInner() {
         vehicle={selectedVehicle}
         onClose={() => setSelectedVehicle(null)}
       />
+    </div>
+  );
+}
+
+function BudgetLine({ label, value }: { label: string; value: number }) {
+  return (
+    <div>
+      <dt className="text-xs text-primary-700 dark:text-primary-300">{label}</dt>
+      <dd className="font-semibold text-primary-950 dark:text-primary-100">
+        {new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(value)}
+      </dd>
     </div>
   );
 }

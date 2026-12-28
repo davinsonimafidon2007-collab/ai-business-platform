@@ -14,6 +14,51 @@ export const searchService = {
     return data;
   },
 
+  async searchByBudget(params: SearchAPIRequest): Promise<SearchAPIResponse> {
+    const currentYear = new Date().getFullYear();
+    const { data } = await api.post<SearchAPIResponse & {
+      total_budget: number;
+      max_purchase_price: number;
+      fixed_costs: number;
+      estimated_variable_costs: number;
+      reserve_amount: number;
+      reserve_percentage: number;
+      variable_buffer_pct: number;
+    }>("/budget-search/search", {
+      total_budget: params.total_budget,
+      reserve_percentage: params.reserve_percentage ?? 15,
+      profit_margin_min: params.profit_margin_min ?? 0,
+      query: params.query,
+      max_results: params.max_results ?? 30,
+      max_price: params.max_price,
+      min_price: params.min_price,
+      brand: params.brand,
+      model: params.model,
+      min_year: params.min_year,
+      max_year: params.max_year ?? (
+        params.max_age_years != null ? currentYear - params.max_age_years : undefined
+      ),
+      min_mileage: params.min_mileage,
+      max_mileage: params.max_mileage,
+      fuel_type: params.fuel_type,
+      transmission: params.transmission,
+      providers: params.providers,
+    });
+    return {
+      ...data,
+      ranking_mode: "risk_adjusted_net_profit",
+      budget_analysis: {
+        total_budget: data.total_budget,
+        max_purchase_price: data.max_purchase_price,
+        fixed_costs: data.fixed_costs,
+        estimated_variable_costs: data.estimated_variable_costs,
+        reserve_amount: data.reserve_amount,
+        reserve_percentage: data.reserve_percentage,
+        variable_buffer_pct: data.variable_buffer_pct,
+      },
+    };
+  },
+
   async getSearchHistory(): Promise<SearchHistory[]> {
     const { data } = await api.get<SearchHistory[]>("/searches");
     return data;

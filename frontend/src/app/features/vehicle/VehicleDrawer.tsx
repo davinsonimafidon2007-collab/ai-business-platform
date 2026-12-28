@@ -19,6 +19,8 @@ export function VehicleDrawer({ vehicle, onClose }: VehicleDrawerProps) {
   const drawerRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
   const isMobile = useIsMobile();
+  const [copiedMessage, setCopiedMessage] = useState<"es" | "de" | null>(null);
+  const [copyError, setCopyError] = useState(false);
 
   useEffect(() => {
     const handleEsc = (e: KeyboardEvent) => {
@@ -37,6 +39,19 @@ export function VehicleDrawer({ vehicle, onClose }: VehicleDrawerProps) {
 
   const formatEur = (val: number | null | undefined) =>
     val != null ? `€${val.toLocaleString("es-ES", { maximumFractionDigits: 2 })}` : "-";
+  const copyDealerMessage = async (language: "es" | "de") => {
+    if (!vehicle.negotiation) return;
+    const text = buildDealerMessage(vehicle, language);
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedMessage(language);
+      setCopyError(false);
+    } catch (error) {
+      console.error("No se pudo copiar el mensaje de negociación", error);
+      setCopyError(true);
+      setCopiedMessage(null);
+    }
+  };
 
   return (
     <>
@@ -171,6 +186,14 @@ export function VehicleDrawer({ vehicle, onClose }: VehicleDrawerProps) {
           {/* Profit Analysis */}
           {pa && (
             <Section title="Profit Analysis">
+              {(vehicle.data_quality_warnings?.length ?? 0) > 0 && (
+                <div className="mb-3 rounded-md border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-700 dark:bg-amber-900/20 dark:text-amber-200">
+                  <p className="font-semibold">Datos que faltan para validar la rentabilidad</p>
+                  <ul className="mt-1 list-inside list-disc">
+                    {vehicle.data_quality_warnings?.map((warning) => <li key={warning}>{warning}</li>)}
+                  </ul>
+                </div>
+              )}
               {(pa.coherence_warnings?.length ?? 0) > 0 && (
                 <div className="rounded-md border border-amber-300 bg-amber-50 p-3 dark:border-amber-700 dark:bg-amber-900/20">
                   <p className="mb-1 text-sm font-medium text-amber-800 dark:text-amber-300">
@@ -337,6 +360,27 @@ export function VehicleDrawer({ vehicle, onClose }: VehicleDrawerProps) {
                   )}
                 </div>
               )}
+              <div className="rounded-md border border-blue-200 bg-blue-50 p-3 dark:border-blue-800 dark:bg-blue-900/20">
+                <p className="text-sm font-semibold text-blue-900 dark:text-blue-100">
+                  Primer contacto con el concesionario
+                </p>
+                <p className="mt-1 text-xs text-blue-800 dark:text-blue-200">
+                  Mensaje preliminar basado en el anuncio. La oferta está condicionada a revisar el coche y los documentos; confirma tú cada dato antes de enviarlo.
+                </p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <Button size="sm" onClick={() => void copyDealerMessage("de")}>
+                    {copiedMessage === "de" ? "Alemán copiado" : "Copiar mensaje en alemán"}
+                  </Button>
+                  <Button size="sm" variant="outline" onClick={() => void copyDealerMessage("es")}>
+                    {copiedMessage === "es" ? "Español copiado" : "Copiar mensaje en español"}
+                  </Button>
+                </div>
+                {copyError && (
+                  <p role="alert" className="mt-2 text-xs text-red-700 dark:text-red-300">
+                    No se pudo copiar al portapapeles. Comprueba los permisos del navegador.
+                  </p>
+                )}
+              </div>
             </Section>
           )}
 
@@ -382,6 +426,25 @@ function InfoItem({ label, value }: { label: string; value: string | null | unde
       <p className="text-sm font-medium text-secondary-900 dark:text-secondary-100">{value || "-"}</p>
     </div>
   );
+}
+
+function buildDealerMessage(vehicle: SearchResultItem, language: "es" | "de"): string {
+  const name = [vehicle.brand, vehicle.model, vehicle.year].filter(Boolean).join(" ");
+  const price = vehicle.price == null ? "precio anunciado" : `€${vehicle.price.toLocaleString("es-ES")}`;
+  const offer = vehicle.negotiation?.recommended_initial_offer;
+  const offerText = offer == null ? "una oferta razonable" : `€${offer.toLocaleString("es-ES")}`;
+  const mileage = vehicle.mileage == null
+    ? ""
+    : language === "de"
+      ? ` mit ${vehicle.mileage.toLocaleString("de-DE")} km`
+      : ` con ${vehicle.mileage.toLocaleString("es-ES")} km`;
+  const urlLine = vehicle.url ? `\n${vehicle.url}` : "";
+
+  if (language === "de") {
+    return `Guten Tag,\n\nich interessiere mich für Ihren ${name}${mileage} (Angebotspreis: ${price}).${urlLine}\n\nDa ich das Fahrzeug nach Spanien exportieren möchte, könnten Sie mir bitte Ihren besten Exportpreis nennen? Wäre bei einem schnellen und verbindlichen Abschluss ein zusätzlicher Nachlass möglich? Bitte teilen Sie mir auch mit, ob Wartungsarbeiten anstehen, bekannte Mängel oder Unfallschäden vorliegen und ob die Mehrwertsteuer ausweisbar ist oder die Differenzbesteuerung gilt.\n\nUnter Vorbehalt einer Besichtigung und Prüfung der Fahrzeugpapiere könnte ich zunächst ${offerText} anbieten. Das endgültige Angebot würde ich nach der Besichtigung bestätigen.\n\nKönnten Sie mir bitte außerdem die genaue Anschrift und mögliche Termine für eine Besichtigung nennen?\n\nVielen Dank und freundliche Grüße`;
+  }
+
+  return `Buenos días:\n\nEstoy interesado en su ${name}${mileage} (precio anunciado: ${price}).${urlLine}\n\nQuiero exportar el vehículo a España. ¿Podría indicarme su mejor precio para exportación? Si cerramos la operación rápidamente, ¿sería posible algún descuento adicional? Por favor, confirme también si tiene mantenimiento pendiente, defectos o accidentes conocidos y si el IVA es deducible o se aplica el régimen de margen.\n\nSujeto a inspeccionar el vehículo y revisar la documentación, podría ofrecer inicialmente ${offerText}. Confirmaría la oferta definitiva después de verlo.\n\n¿Podría facilitarme la dirección exacta del concesionario y algunas fechas para la visita?\n\nMuchas gracias y un saludo.`;
 }
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {

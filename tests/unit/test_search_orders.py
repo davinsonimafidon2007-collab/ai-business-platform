@@ -64,6 +64,30 @@ async def test_repo_create_and_pending(session: AsyncSession) -> None:
     assert [o.id for o in pending] == [saved.id]
 
 
+def test_background_budget_request_applies_age_and_price_filters() -> None:
+    from datetime import UTC, datetime
+
+    from app.jobs.process_search_orders import ProcessSearchOrdersJob
+
+    order = SimpleNamespace(
+        query="BMW",
+        total_budget=15000,
+        max_purchase_price=9000,
+        filters_dict=lambda: {
+            "max_age_years": 8,
+            "min_price": 5000,
+            "max_results": 20,
+        },
+    )
+
+    request = ProcessSearchOrdersJob()._build_request(order)
+
+    assert request.max_year == datetime.now(UTC).year - 8
+    assert request.budget_min == 5000
+    assert request.budget_max == 9000
+    assert request.max_results == 100
+
+
 @pytest.mark.asyncio
 async def test_repo_count_active_by_user(session: AsyncSession) -> None:
     """count_active_by_user cuenta PENDING/RUNNING/FAILED (P3), no COMPLETED."""

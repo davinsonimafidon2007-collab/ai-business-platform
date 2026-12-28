@@ -8,8 +8,10 @@ import type { SearchFilters } from "@/app/types/vehicle";
 vi.mock("@/app/services/search", () => ({
   searchService: {
     searchVehicles: vi.fn(),
+    searchByBudget: vi.fn(),
     getSearchHistory: vi.fn(),
     deleteSearch: vi.fn(),
+    saveSearchToHistory: vi.fn().mockResolvedValue(undefined),
   },
 }));
 
@@ -42,8 +44,37 @@ describe("useSearchVehicles", () => {
     await act(async () => {
       result.current.mutate({ query: "BMW" });
     });
-
     expect(searchService.searchVehicles).toHaveBeenCalledWith({ query: "BMW" });
+  });
+
+  it("uses the budget search endpoint when total capital is provided", async () => {
+    vi.clearAllMocks();
+    const mockData = {
+      summary: { total_results: 0, excellent: 0, good: 0, average: 0, poor: 0, rejected: 0 },
+      results: [],
+    };
+    vi.mocked(searchService.searchByBudget).mockResolvedValue(mockData as any);
+
+    const { result } = renderHook(() => useSearchVehicles(), { wrapper: createWrapper() });
+
+    await act(async () => {
+      await result.current.mutateAsync({
+        query: "BMW",
+        total_budget: 15000,
+        reserve_percentage: 15,
+        providers: ["autoscout24"],
+        max_mileage: 100000,
+      });
+    });
+
+    expect(searchService.searchByBudget).toHaveBeenCalledWith({
+      query: "BMW",
+      total_budget: 15000,
+      reserve_percentage: 15,
+      providers: ["autoscout24"],
+      max_mileage: 100000,
+    });
+    expect(searchService.searchVehicles).not.toHaveBeenCalled();
   });
 });
 
@@ -112,5 +143,22 @@ describe("formatFiltersForApi", () => {
     expect(result.query).toBe("BMW");
     expect(result.min_year).toBe(2015);
     expect(result.max_year).toBe(2023);
+  });
+
+  it("includes capital reserve and selected providers", () => {
+    const result = formatFiltersForApi({
+      query: "BMW",
+      total_budget: 15000,
+      reserve_percentage: 18,
+      providers: ["autoscout24", "mobile_de"],
+      max_age_years: 8,
+      profit_margin_min: 1000,
+    });
+
+    expect(result.total_budget).toBe(15000);
+    expect(result.reserve_percentage).toBe(18);
+    expect(result.providers).toEqual(["autoscout24", "mobile_de"]);
+    expect(result.max_age_years).toBe(8);
+    expect(result.profit_margin_min).toBe(1000);
   });
 });

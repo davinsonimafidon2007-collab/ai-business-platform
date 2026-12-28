@@ -26,10 +26,24 @@ router = APIRouter(prefix="/budget-search", tags=["budget-search"])
 
 class BudgetSearchRequest(BaseModel):
     total_budget: float = Field(..., gt=0, description="Capital total disponible (EUR)")
-    profit_margin_min: float = Field(500.0, ge=0, description="Beneficio mínimo postventa (EUR)")
+    reserve_percentage: float = Field(
+        15.0, ge=0, le=50, description="Reserva de contingencia (porcentaje del presupuesto)"
+    )
+    profit_margin_min: float = Field(0.0, ge=0, description="Beneficio neto mínimo postventa (EUR)")
     profile: str = Field("SPAIN", description="Perfil de costes (SPAIN, GERMANY, etc.)")
     query: str = Field("*", min_length=1, description="Término de búsqueda")
     max_results: int = Field(30, ge=1, le=100, description="Máximo de resultados a devolver")
+    max_price: float | None = Field(None, ge=0)
+    min_price: float | None = Field(None, ge=0)
+    brand: str | None = None
+    model: str | None = None
+    min_year: int | None = Field(None, ge=1900)
+    max_year: int | None = Field(None, ge=1900)
+    min_mileage: int | None = Field(None, ge=0)
+    max_mileage: int | None = Field(None, ge=0)
+    fuel_type: str | None = None
+    transmission: str | None = None
+    providers: list[str] | None = Field(None, max_length=20)
 
 
 class BudgetSearchResponse(BaseModel):
@@ -37,8 +51,12 @@ class BudgetSearchResponse(BaseModel):
     max_purchase_price: float
     fixed_costs: float
     variable_buffer_pct: float
+    reserve_amount: float
+    reserve_percentage: float
+    estimated_variable_costs: float
     status: str
     query: str = "*"
+    summary: dict[str, int] = Field(default_factory=dict)
     results: list[SearchResultItem] = Field(default_factory=list)
     provider_issues: list[ProviderIssueSchema] = Field(default_factory=list)
     filtered_out_count: int = Field(
@@ -84,6 +102,18 @@ async def search_by_budget(
                 query=request.query,
                 max_results=request.max_results,
                 profit_margin_min=request.profit_margin_min,
+                reserve_percentage=request.reserve_percentage,
+                max_price=request.max_price,
+                min_price=request.min_price,
+                brand=request.brand,
+                model=request.model,
+                min_year=request.min_year,
+                max_year=request.max_year,
+                min_mileage=request.min_mileage,
+                max_mileage=request.max_mileage,
+                fuel_type=request.fuel_type,
+                transmission=request.transmission,
+                providers=request.providers,
             )
         )
     except AgentTimeoutError as exc:
@@ -110,14 +140,27 @@ async def search_by_budget(
     # o se pierde silenciosamente al cerrar la sesión sin commit.
     await session.commit()
 
-    items = [_build_search_result_item(r) for r in result.results]
+    items = []
+    for candidate in result.results:
+        item = _build_search_result_item(candidate)
+        item.risk_adjusted_profit = round(agent._risk_adjusted_profit(candidate), 2)
+        item.data_quality_warnings = _data_quality_warnings(candidate)
+        items.append(item)
     return BudgetSearchResponse(
         total_budget=result.total_budget,
         max_purchase_price=result.max_purchase_price,
         fixed_costs=round(fixed_costs, 2),
         variable_buffer_pct=round(variable_buffer * 100, 1),
+        reserve_amount=result.reserve_amount,
+        reserve_percentage=result.reserve_percentage,
+        estimated_variable_costs=result.estimated_variable_costs,
         status=result.status,
         query=result.query,
+        summary=(
+            result.summary.model_dump()
+            if hasattr(result.summary, "model_dump")
+            else result.summary or {}
+        ),
         results=items,
         provider_issues=[
             ProviderIssueSchema(**payload)
@@ -125,3 +168,18 @@ async def search_by_budget(
         ],
         filtered_out_count=result.filtered_out_count,
     )
+
+
+def _data_quality_warnings(result: Any) -> list[str]:
+    vehicle = result.vehicle
+    warnings: list[str] = []
+    if not getattr(vehicle, "year", None):
+        warnings.append("El anuncio no indica el año.")
+    if getattr(vehicle, "mileage", None) is None:
+        warnings.append("El anuncio no indica el kilometraje.")
+    if not getattr(vehicle, "description", None):
+        warnings.append("El anuncio no incluye descripción.")
+    market = result.market_estimation
+    if not market or not getattr(market, "comparable_count", 0):
+        warnings.append("No se encontraron comparables de mercado suficientes.")
+    return warnings

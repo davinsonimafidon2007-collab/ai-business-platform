@@ -194,6 +194,12 @@ class SearchResultItem(BaseModel):
     negotiation: NegotiationResultSchema | None = Field(
         None, description="Estrategia de negociación"
     )
+    risk_adjusted_profit: float | None = Field(
+        None, description="Beneficio neto ponderado por confianza y riesgo; búsquedas por presupuesto"
+    )
+    data_quality_warnings: list[str] = Field(
+        default_factory=list, description="Datos ausentes o insuficientes para confiar en la estimación"
+    )
 
 
 class ProviderIssueSchema(BaseModel):

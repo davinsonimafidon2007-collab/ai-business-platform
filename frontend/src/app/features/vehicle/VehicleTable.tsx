@@ -11,9 +11,10 @@ interface VehicleTableProps {
   vehicles: SearchResultItem[];
   onSelectVehicle: (vehicle: SearchResultItem) => void;
   selectedVehicleId?: string;
+  businessRanked?: boolean;
 }
 
-type SortField = "price" | "year" | "mileage" | "score" | "roi" | "profit";
+type SortField = "price" | "year" | "mileage" | "score" | "roi" | "profit" | "riskAdjustedProfit";
 
 interface SortHeaderProps {
   field: SortField;
@@ -39,12 +40,14 @@ function SortHeader({ field, children, sortField, sortOrder, onSort }: SortHeade
   );
 }
 
-export function VehicleTable({ vehicles, onSelectVehicle, selectedVehicleId }: VehicleTableProps) {
-  const [sortField, setSortField] = useState<SortField>("roi");
+export function VehicleTable({ vehicles, onSelectVehicle, selectedVehicleId, businessRanked = false }: VehicleTableProps) {
+  const [sortField, setSortField] = useState<SortField | null>(null);
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("desc");
   const [searchTerm, setSearchTerm] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 20;
+
+  const activeSortField = sortField ?? (businessRanked ? "riskAdjustedProfit" : "roi");
 
   const filtered = useMemo(() => {
     if (!searchTerm) return vehicles;
@@ -62,7 +65,7 @@ export function VehicleTable({ vehicles, onSelectVehicle, selectedVehicleId }: V
     return [...filtered].sort((a, b) => {
       let aVal = 0;
       let bVal = 0;
-      switch (sortField) {
+      switch (activeSortField) {
         case "price":
           aVal = a.price || 0;
           bVal = b.price || 0;
@@ -87,16 +90,20 @@ export function VehicleTable({ vehicles, onSelectVehicle, selectedVehicleId }: V
           aVal = a.opportunity?.estimated_profit || 0;
           bVal = b.opportunity?.estimated_profit || 0;
           break;
+        case "riskAdjustedProfit":
+          aVal = a.risk_adjusted_profit ?? a.profit_analysis?.net_profit ?? 0;
+          bVal = b.risk_adjusted_profit ?? b.profit_analysis?.net_profit ?? 0;
+          break;
       }
       return sortOrder === "desc" ? bVal - aVal : aVal - bVal;
     });
-  }, [filtered, sortField, sortOrder]);
+  }, [filtered, activeSortField, sortOrder]);
 
   const totalPages = Math.ceil(sorted.length / itemsPerPage);
   const paginated = sorted.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
 
   const handleSort = (field: SortField) => {
-    if (sortField === field) {
+    if (activeSortField === field) {
       setSortOrder(sortOrder === "desc" ? "asc" : "desc");
     } else {
       setSortField(field);
@@ -154,19 +161,21 @@ export function VehicleTable({ vehicles, onSelectVehicle, selectedVehicleId }: V
               <th className="whitespace-nowrap px-3 py-3 text-left text-xs font-medium uppercase tracking-wider text-secondary-500 dark:text-secondary-400">
                 Modelo
               </th>
-              <SortHeader field="year" sortField={sortField} sortOrder={sortOrder} onSort={handleSort}>Año</SortHeader>
-              <SortHeader field="mileage" sortField={sortField} sortOrder={sortOrder} onSort={handleSort}>Km</SortHeader>
-              <SortHeader field="price" sortField={sortField} sortOrder={sortOrder} onSort={handleSort}>Precio</SortHeader>
+              <SortHeader field="year" sortField={activeSortField} sortOrder={sortOrder} onSort={handleSort}>Año</SortHeader>
+              <SortHeader field="mileage" sortField={activeSortField} sortOrder={sortOrder} onSort={handleSort}>Km</SortHeader>
+              <SortHeader field="price" sortField={activeSortField} sortOrder={sortOrder} onSort={handleSort}>Precio</SortHeader>
               <th className="whitespace-nowrap px-3 py-3 text-left text-xs font-medium uppercase tracking-wider text-secondary-500 dark:text-secondary-400">
                 País
               </th>
               <th className="whitespace-nowrap px-3 py-3 text-left text-xs font-medium uppercase tracking-wider text-secondary-500 dark:text-secondary-400">
                 Proveedor
               </th>
-              <SortHeader field="score" sortField={sortField} sortOrder={sortOrder} onSort={handleSort}>Score</SortHeader>
-              <SortHeader field="profit" sortField={sortField} sortOrder={sortOrder} onSort={handleSort}>Oportunidad</SortHeader>
-              <SortHeader field="roi" sortField={sortField} sortOrder={sortOrder} onSort={handleSort}>ROI</SortHeader>
-              <SortHeader field="profit" sortField={sortField} sortOrder={sortOrder} onSort={handleSort}>Beneficio</SortHeader>
+              <SortHeader field="score" sortField={activeSortField} sortOrder={sortOrder} onSort={handleSort}>Score</SortHeader>
+              <SortHeader field="score" sortField={activeSortField} sortOrder={sortOrder} onSort={handleSort}>Oportunidad</SortHeader>
+              <SortHeader field="roi" sortField={activeSortField} sortOrder={sortOrder} onSort={handleSort}>ROI</SortHeader>
+              <SortHeader field={businessRanked ? "riskAdjustedProfit" : "profit"} sortField={activeSortField} sortOrder={sortOrder} onSort={handleSort}>
+                {businessRanked ? "Beneficio ajustado" : "Beneficio"}
+              </SortHeader>
               <th className="whitespace-nowrap px-3 py-3 text-left text-xs font-medium uppercase tracking-wider text-secondary-500 dark:text-secondary-400">
                 Nivel
               </th>
@@ -185,6 +194,7 @@ export function VehicleTable({ vehicles, onSelectVehicle, selectedVehicleId }: V
                 vehicle={vehicle}
                 onClick={() => onSelectVehicle(vehicle)}
                 isSelected={selectedVehicleId === `${vehicle.source}-${vehicle.external_id}`}
+                businessRanked={businessRanked}
               />
             ))}
           </tbody>

@@ -31,6 +31,45 @@ describe("searchService", () => {
     expect(result.summary.total_results).toBe(2);
   });
 
+  it("uses the budget endpoint and includes the reserve and vehicle filters", async () => {
+    vi.mocked(api.post).mockResolvedValue({
+      data: {
+        summary: { total_results: 0 },
+        results: [],
+        total_budget: 15000,
+        max_purchase_price: 8000,
+        fixed_costs: 2200,
+        estimated_variable_costs: 1100,
+        reserve_amount: 2250,
+        reserve_percentage: 15,
+        variable_buffer_pct: 17,
+      },
+    });
+
+    const result = await searchService.searchByBudget({
+      query: "BMW",
+      total_budget: 15000,
+      reserve_percentage: 15,
+      brand: "BMW",
+      max_age_years: 8,
+      providers: ["autoscout24"],
+    });
+
+    expect(api.post).toHaveBeenCalledWith(
+      "/budget-search/search",
+      expect.objectContaining({
+        query: "BMW",
+        total_budget: 15000,
+        reserve_percentage: 15,
+        brand: "BMW",
+        max_year: new Date().getFullYear() - 8,
+        providers: ["autoscout24"],
+      }),
+    );
+    expect(result.ranking_mode).toBe("risk_adjusted_net_profit");
+    expect(result.budget_analysis?.reserve_amount).toBe(2250);
+  });
+
   it("gets the search history", async () => {
     vi.mocked(api.get).mockResolvedValue({ data: [{ id: "s1" }] });
 

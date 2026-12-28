@@ -9,12 +9,13 @@ interface VehicleRowProps {
   vehicle: SearchResultItem;
   onClick: () => void;
   isSelected?: boolean;
+  businessRanked?: boolean;
 }
 
 const VEHICLE_IMAGE_WIDTH = 160;
 const VEHICLE_IMAGE_HEIGHT = 112;
 
-export function VehicleRow({ vehicle, onClick, isSelected }: VehicleRowProps) {
+export function VehicleRow({ vehicle, onClick, isSelected, businessRanked = false }: VehicleRowProps) {
   const opp = vehicle.opportunity;
   const score = vehicle.vehicle_score;
 
@@ -75,7 +76,13 @@ export function VehicleRow({ vehicle, onClick, isSelected }: VehicleRowProps) {
         {opp && <span className="text-sm font-medium">{opp.roi.toFixed(1)}%</span>}
       </td>
       <td className="whitespace-nowrap px-3 py-2">
-        {opp && <ProfitBadge value={opp.estimated_profit} />}
+        {opp && (
+          <ProfitBadge
+            value={businessRanked
+              ? vehicle.risk_adjusted_profit ?? opp.estimated_profit
+              : opp.estimated_profit}
+          />
+        )}
       </td>
       <td className="whitespace-nowrap px-3 py-2">
         {opp && <OpportunityBadge level={opp.opportunity_level} />}

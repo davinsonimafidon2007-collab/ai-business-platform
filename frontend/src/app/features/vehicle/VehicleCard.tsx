@@ -41,7 +41,7 @@ export function VehicleCard({ vehicle, onClick }: VehicleCardProps) {
         </div>
         {opp && (
           <div className="absolute bottom-2 right-2 rounded-lg bg-white/90 px-2 py-1 shadow-sm backdrop-blur dark:bg-secondary-900/90">
-            <ProfitBadge value={opp.estimated_profit} />
+            <ProfitBadge value={vehicle.risk_adjusted_profit ?? opp.estimated_profit} />
           </div>
         )}
       </div>
@@ -74,6 +74,11 @@ export function VehicleCard({ vehicle, onClick }: VehicleCardProps) {
               <span className="rounded-full bg-secondary-100 px-2 py-0.5 text-[11px] font-medium text-secondary-700 dark:bg-secondary-700 dark:text-secondary-300">
                 ROI {opp.roi.toFixed(1)}%
               </span>
+              {vehicle.risk_adjusted_profit != null && (
+                <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-800 dark:bg-blue-900/30 dark:text-blue-200">
+                  Beneficio ajustado al riesgo
+                </span>
+              )}
               <RecommendationBadge recommendation={opp.recommendation} label={opp.recommendation_label_es} />
             </>
           )}

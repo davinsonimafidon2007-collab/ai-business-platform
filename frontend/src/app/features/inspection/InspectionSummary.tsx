@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import type { InspectionSummary as InspectionSummaryData } from "../../types/inspection";
 
 interface InspectionSummaryProps {
@@ -35,6 +35,33 @@ export function InspectionSummary({
   onExport,
   onNewInspection,
 }: InspectionSummaryProps) {
+  const [scriptCopied, setScriptCopied] = useState(false);
+  const [copyError, setCopyError] = useState(false);
+
+  const copyInPersonScript = async () => {
+    if (!summary.negotiation) return;
+    const negotiation = summary.negotiation;
+    const script = negotiation.negotiation_script;
+    const text = [
+      script.opening,
+      ...script.defect_based_points,
+      ...script.market_based_points,
+      `Oferta inicial: ${negotiation.recommended_initial_offer.toFixed(0)} €`,
+      `Precio objetivo: ${negotiation.recommended_counter_offer.toFixed(0)} €`,
+      `Máximo absoluto: ${negotiation.maximum_purchase_price.toFixed(0)} €`,
+      script.closing,
+    ].filter(Boolean).join("\n");
+    try {
+      await navigator.clipboard.writeText(text);
+      setScriptCopied(true);
+      setCopyError(false);
+    } catch (error) {
+      console.error("No se pudo copiar el guion presencial", error);
+      setScriptCopied(false);
+      setCopyError(true);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div className="rounded-lg bg-white p-6 shadow dark:bg-secondary-900 dark:shadow-none dark:ring-1 dark:ring-primary-900/20">
@@ -238,6 +265,14 @@ export function InspectionSummary({
           {summary.negotiation.negotiation_script.opening && (
             <div className="mt-4">
               <p className="text-sm font-medium text-secondary-700 dark:text-secondary-300">Guión de negociación</p>
+              <button
+                type="button"
+                onClick={() => void copyInPersonScript()}
+                className="mt-2 rounded-md bg-primary-600 px-3 py-2 text-sm font-medium text-white hover:bg-primary-700"
+              >
+                {scriptCopied ? "Guion copiado" : "Copiar guion presencial"}
+              </button>
+              {copyError && <p role="alert" className="mt-1 text-xs text-red-700">No se pudo copiar el guion; revisa permisos del navegador.</p>}
               <details className="mt-2">
                 <summary className="cursor-pointer text-sm text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300">Ver guión completo</summary>
                 <div className="mt-2 space-y-2 rounded-md bg-gray-50 dark:bg-secondary-800 p-3 text-sm text-secondary-700 dark:text-secondary-300">
@@ -252,6 +287,9 @@ export function InspectionSummary({
                       </ul>
                     </div>
                   )}
+                  <p className="mt-3 rounded-md border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-700 dark:bg-amber-950/30 dark:text-amber-200">
+                    La inspección visual no sustituye una revisión mecánica, diagnóstico OBD ni comprobación independiente del VIN y la documentación.
+                  </p>
                   {summary.negotiation.negotiation_script.market_based_points.length > 0 && (
                     <div>
                       <p className="font-medium">Puntos de mercado:</p>

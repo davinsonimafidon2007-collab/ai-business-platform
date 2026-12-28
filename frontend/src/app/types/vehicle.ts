@@ -189,6 +189,8 @@ export interface SearchResultItem {
   profit_analysis: ProfitAnalysis | null;
   opportunity: OpportunityAnalysis | null;
   negotiation: NegotiationResult | null;
+  risk_adjusted_profit?: number | null;
+  data_quality_warnings?: string[];
 }
 
 // =============================================================================
@@ -219,6 +221,16 @@ export interface SearchAPIResponse {
   summary: SearchSummary;
   results: SearchResultItem[];
   provider_issues?: ProviderIssue[];
+  budget_analysis?: {
+    total_budget: number;
+    max_purchase_price: number;
+    fixed_costs: number;
+    estimated_variable_costs: number;
+    reserve_amount: number;
+    reserve_percentage: number;
+    variable_buffer_pct: number;
+  };
+  ranking_mode?: "risk_adjusted_net_profit" | "standard";
 }
 
 // =============================================================================
@@ -238,6 +250,10 @@ export interface SearchAPIRequest {
   max_mileage?: number;
   fuel_type?: string;
   transmission?: string;
+  total_budget?: number;
+  reserve_percentage?: number;
+  profit_margin_min?: number;
+  max_age_years?: number;
 }
 
 // =============================================================================
@@ -256,10 +272,14 @@ export interface SearchFilters {
   min_year?: number;
   max_year?: number;
   provider?: string;
+  providers?: string[];
   sort_by?: string;
   sort_order?: "asc" | "desc";
   /** Importe total de la operación (EUR) para la búsqueda en segundo plano. */
   total_budget?: number;
+  reserve_percentage?: number;
+  profit_margin_min?: number;
+  max_age_years?: number;
 }
 
 // =============================================================================

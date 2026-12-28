@@ -28,6 +28,7 @@ export interface SearchOrderDetail extends SearchOrder {
 export interface CreateSearchOrderRequest {
   query: string;
   total_budget?: number | null;
+  reserve_percentage?: number;
   profit_margin_min?: number;
   profile?: string;
   filters?: Record<string, unknown>;

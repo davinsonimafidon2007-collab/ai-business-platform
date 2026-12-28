@@ -105,13 +105,27 @@ uv run python scripts/release_check.py
 
 | Área | Cobertura | Estado |
 | :--- | :--- | :--- |
-| Frontend | 86.94% stmts, 82.94% branches, 88.23% funcs, 89.57% lines | 254 tests pasaron localmente en Node 22 |
+| Frontend | 86.97% stmts, 83.23% branches, 88.23% funcs, 89.59% lines | 257 tests pasaron localmente en Node 22 |
 | Backend | Gate ≥70% en módulos críticos | CI incluye tests unitarios e integración |
 | Android | AAB v1.0.0 publicado | Smoke móvil pasó en el último CI registrado |
 | Despliegue VPS | No confirmado | Último intento registrado falló por secrets de VPS ausentes |
 
 Último CI remoto registrado: 5 de septiembre de 2026; pasó para `main`.
 La cobertura local se ejecutó el 28 de diciembre de 2026 con Node 22.
+
+### Flujo de compra e importación: alcance actual
+
+- **Búsqueda por capital total**: reserva configurable (15% por defecto), tope de
+  compra calculado con el perfil de costes, filtros de vehículo/proveedor y
+  candidatos ordenados por beneficio neto ajustado a riesgo y calidad de datos.
+- **Negociación e inspección**: la ficha prepara un primer mensaje ES/DE para el
+  vendedor; la inspección existente ofrece checklist, fotos y guion presencial.
+- **Límites importantes**: proveedores pueden bloquear o limitar anuncios; los
+  comparables, impuestos, reparaciones y transporte son estimaciones, no una
+  promesa de rentabilidad. La IA visual depende de credenciales y las fotos no
+  sustituyen una inspección mecánica, diagnóstico OBD ni verificación del VIN.
+  La cita, compra, importación efectiva, publicación y beneficio real aún
+  requieren pasos manuales y validación humana.
 
 ## 🤝 Contribuir
 
