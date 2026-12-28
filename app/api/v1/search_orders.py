@@ -46,6 +46,7 @@ class SearchOrderCreate(BaseModel):
     reserve_amount: float | None = Field(None, ge=0, description="Reserva fija")
     reserve_percentage: float = Field(0.15, ge=0, le=1, description="Reserva como fracción")
     profile: str = Field("SPAIN", description="Perfil de costes de importación")
+    duration_minutes: int = Field(10, ge=5, le=15, description="Duración objetivo (5, 10 o 15 minutos)")
     filters: dict[str, Any] = Field(
         default_factory=dict,
         description="Filtros adicionales (brand, model, max_results, …)",
@@ -65,6 +66,13 @@ class SearchOrderRead(BaseModel):
     error_message: str | None = None
     created_at: datetime
     last_run_at: datetime | None = None
+    duration_minutes: int = 0
+    elapsed_seconds: int = 0
+    found_count: int = 0
+    analyzed_count: int = 0
+    discarded_count: int = 0
+    valid_count: int = 0
+    best_opportunity: dict[str, Any] | None = None
 
 
 class SearchOrderDetail(SearchOrderRead):
@@ -83,6 +91,8 @@ class NewCountResponse(BaseModel):
 
 
 def _order_read(order: SearchOrder) -> SearchOrderRead:
+    progress = order.filters_dict().get("progress") or {}
+    elapsed = progress.get("elapsed_seconds", 0)
     return SearchOrderRead(
         id=order.id,
         query=order.query,
@@ -94,6 +104,13 @@ def _order_read(order: SearchOrder) -> SearchOrderRead:
         error_message=order.error_message,
         created_at=order.created_at,
         last_run_at=order.last_run_at,
+        duration_minutes=int(order.filters_dict().get("duration_minutes", 0) or 0),
+        elapsed_seconds=int(elapsed or 0),
+        found_count=int(progress.get("found_count", order.results_count) or 0),
+        analyzed_count=int(progress.get("analyzed_count", 0) or 0),
+        discarded_count=int(progress.get("discarded_count", 0) or 0),
+        valid_count=int(progress.get("valid_count", order.results_count) or 0),
+        best_opportunity=progress.get("best_opportunity"),
     )
 
 
@@ -160,6 +177,9 @@ async def create_search_order(
             )
 
     filters = dict(request.filters or {})
+    if request.duration_minutes not in {5, 10, 15}:
+        raise HTTPException(status_code=422, detail="duration_minutes debe ser 5, 10 o 15")
+    filters["duration_minutes"] = request.duration_minutes
     filters["reserve_amount"] = request.reserve_amount
     filters["reserve_percentage"] = request.reserve_percentage
     filters["profile"] = request.profile
@@ -263,6 +283,25 @@ async def mark_search_order_seen(
         raise HTTPException(status_code=404, detail="Orden de búsqueda no encontrada")
     await repo.mark_seen(order_id, str(current_user.id))
     order.new_count = 0
+    return _order_read(order)
+
+
+@router.post("/{order_id}/cancel", response_model=SearchOrderRead)
+async def cancel_search_order(
+    order_id: str,
+    session: AsyncSession = Depends(get_db_session),
+    current_user: User = Depends(get_current_user),
+) -> SearchOrderRead:
+    """Solicita la cancelación cooperativa de una búsqueda en curso."""
+    repo = SearchOrderRepository(session)
+    order = await repo.get_by_id(order_id, user_id=str(current_user.id))
+    if order is None:
+        raise HTTPException(status_code=404, detail="Orden de búsqueda no encontrada")
+    if order.status in {"PENDING", "RUNNING"}:
+        order.status = "CANCELLED"
+        order.error_message = "Cancelada manualmente por el usuario"
+        order.updated_at = datetime.now(UTC)
+        await repo.save(order)
     return _order_read(order)
 
 

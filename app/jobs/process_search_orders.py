@@ -9,6 +9,7 @@ que el frontend muestre el badge "X nuevos" (PERSONAL.NOAUTH).
 from __future__ import annotations
 
 import time
+import json
 from datetime import UTC, datetime
 from typing import Any
 
@@ -120,6 +121,21 @@ class ProcessSearchOrdersJob(Job):
                         # TASK-007: duración del procesado de la orden (histograma)
                         record_search_order_duration(time.perf_counter() - start_ts)
                         results = list(getattr(engine_result, "results", []) or [])
+                        # Progreso persistente para que la UI pueda mostrar el
+                        # estado aunque el worker se reinicie. Los valores son
+                        # observados por este lote, no una afirmación de que
+                        # se haya revisado todo el mercado.
+                        progress = order.filters_dict().get("progress") or {}
+                        progress.update({
+                            "found_count": int(progress.get("found_count", 0) or 0) + len(results),
+                            "analyzed_count": int(progress.get("analyzed_count", 0) or 0) + len(results),
+                            "valid_count": int(progress.get("valid_count", 0) or 0) + len(results),
+                            "discarded_count": int(progress.get("discarded_count", 0) or 0),
+                            "elapsed_seconds": int(time.perf_counter() - start_ts),
+                        })
+                        filters_payload = order.filters_dict()
+                        filters_payload["progress"] = progress
+                        order.filters = json.dumps(filters_payload, ensure_ascii=False)
                         # persist_engine_result devuelve el vehicle_id por índice:
                         # vincula sin re-consultar por source/external_id (J3).
                         links = persist_info.get("links", {})
