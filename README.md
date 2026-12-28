@@ -8,7 +8,7 @@ de importación.
 
 ## 🚀 Tecnologías
 
-- **Frontend**: Next.js 14, React 18, TypeScript, Tailwind CSS, Zustand
+- **Frontend**: Next.js 15, React 19, TypeScript, Tailwind CSS, Zustand
 - **Backend**: Python 3.13, FastAPI, SQLAlchemy, Alembic, PostgreSQL, Redis
 - **Mobile**: Capacitor 6 (Android/iOS)
 - **Testing**: Vitest (unit), Playwright (E2E), pytest (backend)
@@ -16,7 +16,7 @@ de importación.
 
 ## 📦 Requisitos
 
-- Node.js 20.x
+- Node.js 22.x (la versión usada por CI)
 - Python 3.13.x
 - Docker y Docker Compose
 - Git
@@ -32,31 +32,50 @@ cd ai-business-platform
 ### 2. Configurar variables de entorno
 ```bash
 cp .env.example .env
-# Edita .env con tus credenciales (Google OAuth, base de datos, etc.)
+# Genera una clave local y copia el resultado en JWT_SECRET_KEY dentro de .env:
+python -c "import secrets; print(secrets.token_urlsafe(48))"
+```
+
+Para el uso personal sin login, configura también en `.env`:
+
+```env
+AUTH_DISABLED=true
+NEXT_PUBLIC_AUTH_DISABLED=true
+```
+
+No hacen falta credenciales de Google/OAuth. El modo sin login es solo para
+uso local: quien pueda alcanzar la aplicación tendrá acceso de administrador.
+El archivo `.env.personal.example` es una plantilla de despliegue en VPS, no
+una plantilla para desarrollo local.
+
+Si ejecutas el frontend fuera de Docker, Next.js no lee el `.env` de la raíz.
+Crea `frontend/.env.local` con:
+
+```env
+NEXT_PUBLIC_AUTH_DISABLED=true
+NEXT_PUBLIC_API_URL=http://localhost:8000
 ```
 
 ### 3. Levantar con Docker Compose (recomendado)
 ```bash
 docker compose up -d
 ```
-- Frontend: http://localhost:3000
-- Backend API: http://localhost:8000
-- PostgreSQL: localhost:5432
-- Redis: localhost:6379
+- Frontend: http://localhost:3001
+- Backend API: http://localhost:8001
+- PostgreSQL: localhost:5433
+- Redis: localhost:6380
 
 ### 4. Desarrollo local (sin Docker)
 #### Backend
 ```bash
-python -m venv venv
-source venv/bin/activate  # Windows: venv\Scripts\activate
-uv sync
+uv sync --group dev
 uvicorn app.main:app --reload
 ```
 
 #### Frontend
 ```bash
 cd frontend
-npm install
+npm ci
 npm run dev
 ```
 
@@ -65,31 +84,34 @@ npm run dev
 ### Frontend
 ```bash
 cd frontend
-npm run test           # unit tests (Vitest)
-npm run test:coverage  # cobertura (requiere ≥85%)
-npm run test:e2e       # Playwright E2E (requiere servicios levantados)
+npm run test:run       # unit tests (Vitest)
+npm run test:coverage  # cobertura: 85% stmts/functions/lines, 80% branches
+npm run test:e2e:web   # Playwright E2E (requiere servicios levantados)
+npm run test:e2e       # Maestro E2E para móvil
 ```
 
 ### Backend
 ```bash
-pytest tests/ -v
-pytest tests/ --cov=app --cov-report=term  # con cobertura
+uv run pytest tests/ -v
+uv run pytest tests/ --cov=app --cov-report=term  # con cobertura
 ```
 
 ### Release check
 ```bash
-python scripts/release_check.py
+uv run python scripts/release_check.py
 ```
 
 ## 📊 Estado del proyecto
 
 | Área | Cobertura | Estado |
 | :--- | :--- | :--- |
-| Frontend | ≥85% (statements, branches, functions, lines) | ✅ |
-| Backend | ~97% | ✅ |
-| Build (tsc) | 0 errores | ✅ |
-| PWA | Configurada | ✅ |
-| E2E | Playwright integrado | ✅ |
+| Frontend | 86.94% stmts, 82.94% branches, 88.23% funcs, 89.57% lines | 254 tests pasaron localmente en Node 22 |
+| Backend | Gate ≥70% en módulos críticos | CI incluye tests unitarios e integración |
+| Android | AAB v1.0.0 publicado | Smoke móvil pasó en el último CI registrado |
+| Despliegue VPS | No confirmado | Último intento registrado falló por secrets de VPS ausentes |
+
+Último CI remoto registrado: 5 de septiembre de 2026; pasó para `main`.
+La cobertura local se ejecutó el 28 de diciembre de 2026 con Node 22.
 
 ## 🤝 Contribuir
 

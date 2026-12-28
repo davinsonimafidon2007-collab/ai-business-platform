@@ -124,19 +124,14 @@ es poner `AUTH_DISABLED=false`.
       se cubría el bypass `auth_disabled`, no el camino JWT ni las denegaciones
       de rol/permiso (o sea, la lógica de seguridad).
 
-**Frontend** (thresholds lines/stmts/funcs 30 %, branches 20 %; actual
-**57.4 % / 60.9 % / 69.6 %**):
+**Frontend** (gate actual: 85 % statements/functions/lines y 80 % branches,
+definido en `frontend/vitest.config.ts`):
 
-- [x] `@vitest/coverage-v8` añadido: **faltaba**, el job habría fallado con
-      `MISSING DEPENDENCY`.
-- [x] `coverage.include` acotado a `src/app/store/**` y `src/app/services/**`.
-- [x] `services/api/client.ts` excluido (wrapper axios con interceptores y
-      refresh: necesita harness de red, se cubrirá aparte). Documentado.
-- [x] +2 ficheros de test: `search.ts` 0 → 100 %, `theme-store.ts` 0 → 100 %.
-- [x] Gate verificado: baja el umbral y `vitest` sale con exit 1.
-
-Pendiente: `google-auth.ts` e `inspection.ts` siguen a 0 %; subir umbrales
-cuando se cubran.
+- [x] CI ejecuta `npm run test:coverage`, lint y build en Node 22.
+- [x] Último CI remoto registrado (2026-09-05): job frontend verde, por lo que
+      pasó los thresholds configurados.
+- [x] Validación local con Node 22 (2026-12-28): 37 archivos, 254 tests;
+      86.94 % statements, 82.94 % branches, 88.23 % functions y 89.57 % lines.
 
 ---
 
