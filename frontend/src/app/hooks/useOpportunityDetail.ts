@@ -2,6 +2,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiGet, apiPatch } from "@/app/services/api";
 import { toastLoading, updateToast, dismissToast } from "@/app/store/toast";
 import { handleApiError } from "./useApiError";
+import type { Opportunity } from "@/app/services/opportunities";
 
 /**
  * Contrato real de GET /opportunities/{id} (OpportunityReadDetail en el
@@ -71,7 +72,7 @@ export interface OpportunityDetail {
 export function useOpportunityDetail(id: string) {
   return useQuery({
     queryKey: ["opportunity", id],
-    queryFn: () => apiGet<OpportunityDetail>(`/opportunities/${id}`),
+    queryFn: () => apiGet<Opportunity>(`/opportunities/${id}`),
     staleTime: 10_000,
     enabled: !!id,
   });

@@ -3,10 +3,12 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { OfflineBanner } from "@/app/hooks/use-offline";
+import { useServiceWorker } from "@/app/hooks/use-service-worker";
 import { ToastProvider } from "@/app/components/ui/ToastProvider";
 import { useThemeStore } from "@/app/store/theme-store";
 
 export function Providers({ children }: { children: React.ReactNode }) {
+  useServiceWorker();
   const [queryClient] = useState(
     () =>
       new QueryClient({
