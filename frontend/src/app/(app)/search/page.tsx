@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useState, useEffect, useRef } from "react";
+import { Suspense, useState, useEffect, useRef, useCallback } from "react";
 import Link from "next/link";
 import { useMutation } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
@@ -72,11 +72,12 @@ function SearchPageInner() {
     onSuccess: (order) => setBackgroundOrder(order),
   });
 
-  const handleSearch = (filters: SearchFiltersType) => {
+  const mutateSearch = searchMutation.mutate;
+  const handleSearch = useCallback((filters: SearchFiltersType) => {
     setLastFilters(filters);
     const apiParams = formatFiltersForApi(filters);
-    searchMutation.mutate(apiParams);
-  };
+    mutateSearch(apiParams);
+  }, [mutateSearch]);
 
   const handleRetry = () => {
     if (lastFilters) {
@@ -110,7 +111,7 @@ function SearchPageInner() {
       lastLaunchedQueryRef.current = query;
       handleSearch({ query });
     }
-  }, [searchParams]);
+  }, [handleSearch, searchParams]);
 
   useEffect(() => {
     lastLaunchedQueryRef.current = searchParams.get("query") || "";
