@@ -135,6 +135,21 @@ definido en `frontend/vitest.config.ts`):
 
 ---
 
+# NPM.SEC.1 — Actualización segura de dependencias
+
+- [x] `npm audit fix` sin `--force` actualizó dependencias dentro de los rangos
+      existentes. `npm run lint`, `npm run test:coverage` y `npm run build`
+      pasan con Node 22.
+- [ ] Quedan 18 avisos de dependencias de producción (1 crítico, 12 altos,
+      5 moderados; 2026-12-28).
+- [ ] El crítico restante es `tar`, transitivo de `@capacitor/cli` 6.x; npm
+      ofrece resolverlo con Capacitor CLI 9, cambio mayor que requiere validar
+      compatibilidad antes de adoptarlo. También hay avisos altos que requieren
+      actualizaciones mayores de Firebase/next-pwa.
+- [ ] Migrar y verificar esas dependencias antes de exponer la app en una VPS.
+
+---
+
 # SMOKE.AS24.LIVE.1 — Canary AS24-first + smoke live ✅
 
 - [x] `provider_canary`: `data.policy = "as24_first"` + `status` por provider
