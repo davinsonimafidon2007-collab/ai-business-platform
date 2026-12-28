@@ -40,12 +40,11 @@ class SearchOrderCreate(BaseModel):
     total_budget: float | None = Field(
         None, gt=0, description="Capital total de la operación (EUR)"
     )
-    reserve_percentage: float = Field(
-        15.0, ge=0, le=50, description="Reserva de contingencia como porcentaje del capital"
-    )
     profit_margin_min: float = Field(
         500.0, ge=0, description="Beneficio mínimo postventa (EUR)"
     )
+    reserve_amount: float | None = Field(None, ge=0, description="Reserva fija")
+    reserve_percentage: float = Field(0.15, ge=0, le=1, description="Reserva como fracción")
     profile: str = Field("SPAIN", description="Perfil de costes de importación")
     filters: dict[str, Any] = Field(
         default_factory=dict,
@@ -137,7 +136,9 @@ async def create_search_order(
             ) from exc
         agent = BudgetSearchAgent(profile_name=profile_name)
         max_purchase_price = agent.calculate_max_purchase_price(
-            request.total_budget, request.reserve_percentage
+            request.total_budget,
+            reserve_amount=request.reserve_amount,
+            reserve_percentage=request.reserve_percentage,
         )
         if max_purchase_price <= 0:
             profile_obj = get_profile(profile_name)
@@ -159,8 +160,9 @@ async def create_search_order(
             )
 
     filters = dict(request.filters or {})
+    filters["reserve_amount"] = request.reserve_amount
     filters["reserve_percentage"] = request.reserve_percentage
-    filters.setdefault("profit_margin_min", request.profit_margin_min)
+    filters["profile"] = request.profile
     filters.setdefault("max_results", 30)
     # P3: clamp max_results a [1, MAX_SEARCH_RESULTS] (los filtros son un dict
     # libre que no pasa por el validator de SearchRequest).

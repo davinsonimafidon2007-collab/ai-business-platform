@@ -40,6 +40,7 @@ from app.models.search import (
     SearchSummary,
 )
 from app.providers.registry import ProviderRegistry
+from app.services.budget_policy import build_budget_plan, risk_adjusted_profit
 from app.services.negotiation_engine import NegotiationEngine
 from app.services.opportunity_finder import (
     OpportunityAnalysis,
@@ -172,6 +173,21 @@ class SearchOrchestrator:
         if not request.providers:
             return []
 
+        if request.total_budget is not None:
+            plan = build_budget_plan(
+                request.total_budget,
+                profile_name=request.cost_profile,
+                reserve_amount=request.reserve_amount,
+                reserve_percentage=request.reserve_percentage,
+            )
+            request = request.model_copy(update={
+                "budget_max": min(
+                    request.budget_max if request.budget_max is not None else plan.max_purchase_price,
+                    plan.max_purchase_price,
+                ),
+                "sort_by": "risk_adjusted_profit",
+            })
+
         # --- Fase 1: resolver providers ---
         resolved: list[tuple[str, Any]] = []
         for provider_name in request.providers:
@@ -225,7 +241,17 @@ class SearchOrchestrator:
         for item in analyzed:
             if isinstance(item.result, BaseException):
                 continue  # ya registrado como ProviderIssue(stage="analyze")
-            all_results.append(item.result)
+            result = item.result
+            profit = getattr(result, "profit_analysis", None)
+            market = getattr(result, "market_estimation", None)
+            result = result.model_copy(update={
+                "risk_adjusted_profit": risk_adjusted_profit(
+                    getattr(profit, "net_profit", 0.0),
+                    getattr(market, "confidence", 0.0),
+                    getattr(profit, "risk_level", "UNKNOWN"),
+                )
+            })
+            all_results.append(result)
 
         # --- Fase 4: dedup cross-source e intra-source ---
         deduped = self._dedup_autoscout24_cross_source(all_results)
@@ -512,6 +538,10 @@ class SearchOrchestrator:
             roi = getattr(profit, "roi_percentage", 0.0) or 0.0
             net_profit = getattr(profit, "net_profit", 0.0) or 0.0
             vehicle_score = getattr(vs, "score", 0) or 0
+
+            adjusted = getattr(r, "risk_adjusted_profit", 0.0) or 0.0
+            if by in {"risk_adjusted_profit", "adjusted_profit"}:
+                return (adjusted, net_profit, roi, opp_score)
 
             return (opp_score, roi, net_profit, float(vehicle_score))
 

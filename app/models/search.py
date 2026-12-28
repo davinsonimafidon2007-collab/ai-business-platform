@@ -121,6 +121,10 @@ class SearchRequest(BaseModel):
             "No confundir con 'providers' (listado de anuncios)."
         ),
     )
+    total_budget: float | None = Field(default=None, ge=0)
+    reserve_amount: float | None = Field(default=None, ge=0)
+    reserve_percentage: float = Field(default=0.15, ge=0, le=1)
+    cost_profile: str = Field(default="SPAIN", max_length=30)
 
     @field_validator("providers")
     @classmethod
@@ -156,6 +160,7 @@ class SearchResult(BaseModel):
     profit_analysis: Any = Field(..., description="ProfitAnalysis")
     opportunity: Any = Field(..., description="OpportunityAnalysis")
     negotiation: Any | None = Field(None, description="NegotiationResult")
+    risk_adjusted_profit: float = Field(0.0, description="Beneficio ajustado por riesgo/confianza")
 
     model_config = {"arbitrary_types_allowed": True}
 

@@ -100,6 +100,14 @@ class CostBreakdownSchema(BaseModel):
 # ProfitAnalysis
 # =============================================================================
 
+class ProfitScenarioSchema(BaseModel):
+    """Escenario de venta calculado, nunca un precio de mercado verificado."""
+
+    label: str = Field(..., description="pessimistic|base|optimistic")
+    sale_price: float = Field(..., description="Precio de venta supuesto (EUR)")
+    net_profit: float = Field(..., description="Beneficio neto del escenario (EUR)")
+    roi_percentage: float = Field(..., description="ROI del escenario (%)")
+
 
 class ProfitAnalysisSchema(BaseModel):
     """Análisis económico de importación. Equivalente público de ProfitAnalysis."""
@@ -131,6 +139,14 @@ class ProfitAnalysisSchema(BaseModel):
     coherence_warnings: list[str] = Field(
         default_factory=list,
         description="Avisos de coherencia ES (ROI.1); no bloquean la respuesta",
+    )
+    sale_price_source: str = Field(
+        "estimated",
+        description="Origen del precio de venta: verified|comparable|estimated|unavailable",
+    )
+    scenarios: list[ProfitScenarioSchema] = Field(
+        default_factory=list,
+        description="Escenarios pesimista, base y optimista",
     )
     cost_breakdown: CostBreakdownSchema = Field(..., description="Desglose detallado")
 

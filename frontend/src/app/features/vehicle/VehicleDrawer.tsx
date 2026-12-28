@@ -218,6 +218,25 @@ export function VehicleDrawer({ vehicle, onClose }: VehicleDrawerProps) {
                 <InfoItem label="Riesgo" value={pa.risk_label_es || pa.risk_level} />
               </div>
 
+              {(pa.scenarios?.length ?? 0) > 0 && (
+                <div className="mt-3">
+                  <p className="mb-2 text-sm font-medium text-secondary-700 dark:text-secondary-300">
+                    Escenarios estimados
+                  </p>
+                  <div className="grid grid-cols-3 gap-2 text-xs">
+                    {pa.scenarios!.map((scenario) => (
+                      <div key={scenario.label} className="rounded border border-secondary-200 p-2 dark:border-secondary-700">
+                        <p className="font-medium capitalize">{scenario.label}</p>
+                        <p>Venta: {formatEur(scenario.sale_price)}</p>
+                        <p>Beneficio: {formatEur(scenario.net_profit)}</p>
+                        <p>ROI: {scenario.roi_percentage.toFixed(1)}%</p>
+                      </div>
+                    ))}
+                  </div>
+                  <p className="mt-1 text-xs text-secondary-500">Precios estimados, no transacciones verificadas ({pa.sale_price_source || 'estimated'}).</p>
+                </div>
+              )}
+
               {/* Cost Breakdown */}
               <div className="mt-3">
                 <p className="mb-2 text-sm font-medium text-secondary-700 dark:text-secondary-300">Desglose de costes</p>

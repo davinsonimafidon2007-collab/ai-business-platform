@@ -57,6 +57,13 @@ export interface CostLine {
 // =============================================================================
 // Profit Analysis
 // =============================================================================
+export interface ProfitScenario {
+  label: string;
+  sale_price: number;
+  net_profit: number;
+  roi_percentage: number;
+}
+
 export interface ProfitAnalysis {
   purchase_price: number;
   transport_cost: number;
@@ -78,6 +85,8 @@ export interface ProfitAnalysis {
   recommendation_label_es?: string;
   /** Avisos de coherencia ES (ROI.1); no bloquean la respuesta. */
   coherence_warnings?: string[];
+  sale_price_source?: string;
+  scenarios?: ProfitScenario[];
   cost_breakdown: CostBreakdown;
 }
 
@@ -189,8 +198,7 @@ export interface SearchResultItem {
   profit_analysis: ProfitAnalysis | null;
   opportunity: OpportunityAnalysis | null;
   negotiation: NegotiationResult | null;
-  risk_adjusted_profit?: number | null;
-  data_quality_warnings?: string[];
+  risk_adjusted_profit?: number;
 }
 
 // =============================================================================
@@ -221,16 +229,11 @@ export interface SearchAPIResponse {
   summary: SearchSummary;
   results: SearchResultItem[];
   provider_issues?: ProviderIssue[];
-  budget_analysis?: {
-    total_budget: number;
-    max_purchase_price: number;
-    fixed_costs: number;
-    estimated_variable_costs: number;
-    reserve_amount: number;
-    reserve_percentage: number;
-    variable_buffer_pct: number;
-  };
-  ranking_mode?: "risk_adjusted_net_profit" | "standard";
+  total_budget?: number | null;
+  reserve_amount?: number | null;
+  max_purchase_price?: number | null;
+  budget_fixed_costs?: number | null;
+  budget_variable_rate?: number | null;
 }
 
 // =============================================================================
@@ -250,10 +253,10 @@ export interface SearchAPIRequest {
   max_mileage?: number;
   fuel_type?: string;
   transmission?: string;
-  total_budget?: number;
+  total_budget?: number | null;
+  reserve_amount?: number | null;
   reserve_percentage?: number;
-  profit_margin_min?: number;
-  max_age_years?: number;
+  cost_profile?: string;
 }
 
 // =============================================================================
@@ -272,14 +275,13 @@ export interface SearchFilters {
   min_year?: number;
   max_year?: number;
   provider?: string;
-  providers?: string[];
   sort_by?: string;
   sort_order?: "asc" | "desc";
   /** Importe total de la operación (EUR) para la búsqueda en segundo plano. */
   total_budget?: number;
+  reserve_amount?: number;
   reserve_percentage?: number;
-  profit_margin_min?: number;
-  max_age_years?: number;
+  cost_profile?: string;
 }
 
 // =============================================================================

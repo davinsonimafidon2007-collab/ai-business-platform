@@ -88,6 +88,10 @@ class SearchAPIRequest(BaseModel):
             "No confundir con 'providers' (listado de anuncios)."
         ),
     )
+    total_budget: float | None = Field(None, gt=0, description="Capital total disponible")
+    reserve_amount: float | None = Field(None, ge=0, description="Reserva fija")
+    reserve_percentage: float = Field(0.15, ge=0, le=1, description="Reserva como fracción del capital")
+    cost_profile: str = Field("SPAIN", max_length=30)
 
     def to_search_request(self) -> SearchRequest:
         """Convierte esta petición API al modelo interno SearchRequest.
@@ -113,6 +117,10 @@ class SearchAPIRequest(BaseModel):
             fuel_type=self.fuel_type,
             transmission=self.transmission,
             comparable_providers=self.comparable_providers,
+            total_budget=self.total_budget,
+            reserve_amount=self.reserve_amount,
+            reserve_percentage=self.reserve_percentage,
+            cost_profile=self.cost_profile,
         )
 
     @model_validator(mode="after")
@@ -202,6 +210,9 @@ class SearchResultItem(BaseModel):
     )
 
 
+    risk_adjusted_profit: float = Field(0.0, description="Beneficio ajustado por riesgo/confianza")
+
+
 class ProviderIssueSchema(BaseModel):
     """Provider que falló durante la búsqueda (SEARCH.DIAG.1)."""
 
@@ -239,6 +250,11 @@ class SearchAPIResponse(BaseModel):
     results: list[SearchResultItem] = Field(
         ..., description="Lista de resultados analizados"
     )
+    total_budget: float | None = None
+    reserve_amount: float | None = None
+    max_purchase_price: float | None = None
+    budget_fixed_costs: float | None = None
+    budget_variable_rate: float | None = None
     provider_issues: list[ProviderIssueSchema] = Field(
         default_factory=list,
         description=(

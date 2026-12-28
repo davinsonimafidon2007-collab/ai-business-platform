@@ -23,6 +23,7 @@ from app.api.v1.schemas.common import (
     MarketEstimationSchema,
     OpportunityAnalysisSchema,
     ProfitAnalysisSchema,
+    ProfitScenarioSchema,
     VehicleScoreSchema,
 )
 from app.api.v1.schemas.negotiation import (
@@ -49,6 +50,7 @@ from app.services.profit_coherence import build_coherence_warnings
 from app.services.provider_issue_labels import build_provider_issue_payloads
 from app.services.recommendation_labels import recommendation_label_es, risk_label_es
 from app.services.search_engine import SearchEngineService
+from app.services.budget_policy import build_budget_plan
 from app.services.search_response_cache import (
     build_search_cache_key,
     get_cached_search_response,
@@ -208,6 +210,16 @@ def _build_search_result_item(result: Any) -> SearchResultItem:
             recommendation_label_es=recommendation_label_es(recommendation or "UNKNOWN"),
             risk_label_es=risk_label_es(risk_level or "UNKNOWN"),
             coherence_warnings=coherence_warnings,
+            sale_price_source=getattr(pa, "sale_price_source", "estimated") or "estimated",
+            scenarios=[
+                ProfitScenarioSchema(
+                    label=getattr(scenario, "label", "unknown"),
+                    sale_price=getattr(scenario, "sale_price", 0.0) or 0.0,
+                    net_profit=getattr(scenario, "net_profit", 0.0) or 0.0,
+                    roi_percentage=getattr(scenario, "roi_percentage", 0.0) or 0.0,
+                )
+                for scenario in (getattr(pa, "uncertainty", ()) or ())
+            ],
             cost_breakdown=cost_breakdown_schema or CostBreakdownSchema(
                 purchase_price=0.0, transport_cost=0.0, registration_cost=0.0,
                 taxes=0.0, inspection_cost=0.0, repair_estimate=0.0,
@@ -334,6 +346,7 @@ def _build_search_result_item(result: Any) -> SearchResultItem:
         recommendation_label_es=top_recommendation_label_es,
         risk_label_es=top_risk_label_es,
         negotiation=negotiation_schema,
+        risk_adjusted_profit=getattr(result, "risk_adjusted_profit", 0.0) or 0.0,
     )
 
 
@@ -380,6 +393,14 @@ async def search_vehicles(
 
     # Convertir API request → domain SearchRequest
     domain_request = request.to_search_request()
+    budget_plan = None
+    if domain_request.total_budget is not None:
+        budget_plan = build_budget_plan(
+            domain_request.total_budget,
+            profile_name=domain_request.cost_profile,
+            reserve_amount=domain_request.reserve_amount,
+            reserve_percentage=domain_request.reserve_percentage,
+        )
 
     # TASK-007: métricas de negocio (cada provider solicitado cuenta una petición)
     for provider in domain_request.providers:
@@ -468,6 +489,11 @@ async def search_vehicles(
         providers_succeeded=providers_succeeded,
         execution_time_ms=elapsed_ms,
         cache_hit=False,
+        total_budget=budget_plan.total_budget if budget_plan else None,
+        reserve_amount=budget_plan.reserve_amount if budget_plan else None,
+        max_purchase_price=budget_plan.max_purchase_price if budget_plan else None,
+        budget_fixed_costs=budget_plan.fixed_costs if budget_plan else None,
+        budget_variable_rate=budget_plan.variable_rate if budget_plan else None,
     )
 
     # Cachear solo respuestas sin fallos parciales: congelar errores haría
