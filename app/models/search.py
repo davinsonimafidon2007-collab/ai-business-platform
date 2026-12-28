@@ -17,15 +17,19 @@ if TYPE_CHECKING:
 def _default_search_providers() -> list[str]:
     """Providers por defecto para una búsqueda (AS24-first, CRIT.001).
 
-    AutoScout24 (DE + ES) y los fixtures ES se consultan siempre; mobile.de
-    solo si ``settings.enable_mobile_de`` (requiere proxy residencial, sino
-    403 anti-bot desde IPs datacenter).
+    AutoScout24 DE se consulta siempre. Las fuentes opcionales se añaden solo
+    cuando la configuración las habilita; así una orden programada nunca
+    fuerza proveedores desactivados ni datos sintéticos en modo ``live``.
     """
     from app.core.config import settings
 
-    providers = ["autoscout24", "autoscout24_es", "es_market_fixture", "coches_net_fixture"]
-    if getattr(settings, "enable_mobile_de", True):
+    providers = ["autoscout24"]
+    if getattr(settings, "enable_mobile_de", False):
         providers.insert(0, "mobile_de")
+    if getattr(settings, "enable_autoscout24_es", False):
+        providers.append("autoscout24_es")
+    if getattr(settings, "es_data_mode", "live") == "fixture":
+        providers.extend(["es_market_fixture", "coches_net_fixture"])
     return providers
 
 

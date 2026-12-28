@@ -340,7 +340,7 @@ class Settings(BaseSettings):
     # Mercado destino ES — contrato explícito fixture vs live (TASK 1)
     # =========================================================================
     # TASK 1 — modo explícito del pipeline de datos ES
-    es_data_mode: str = "fixture"
+    es_data_mode: str = "live"
     """Modo del pipeline de comparables españoles: "fixture" | "live".
 
     Es el contrato maestro: manda sobre los flags de fixtures ES de abajo
@@ -348,11 +348,11 @@ class Settings(BaseSettings):
     ``enable_coches_net_html_fixture``) y sobre el auto-registro por perfil
     SPAIN/ES.
 
-    - "fixture" (default): registra los providers offline es_market_fixture /
+    - "fixture" (solo cuando se solicita explícitamente): registra los providers offline es_market_fixture /
       coches_net_fixture / coches_net_html_fixture (datos SIMULADOS, sin HTTP).
       Solo dev/test. Loggea un WARNING visible al arrancar; /health expone
       ``es_data_mode`` para que la UI muestre banner de "datos de demostración".
-    - "live": los fixtures ES NO se registran bajo ninguna circunstancia.
+    - "live" (default): los fixtures ES NO se registran bajo ninguna circunstancia.
       TASK 2 registra aquí el provider coches_net real (scraping con
       degradación explícita: nunca cae a fixtures en silencio).
 
