@@ -32,6 +32,7 @@ def test_ensure_default_providers_registers_de(monkeypatch: pytest.MonkeyPatch) 
 def test_ensure_default_providers_includes_es_when_flag(monkeypatch: pytest.MonkeyPatch) -> None:
     from app.core.config import settings
 
+    monkeypatch.setattr(settings, "es_data_mode", "fixture")
     monkeypatch.setattr(settings, "default_import_cost_profile", "GERMANY")
     monkeypatch.setattr(settings, "enable_es_market_fixture", True)
     monkeypatch.setattr(settings, "enable_mobile_de", True)
@@ -62,6 +63,7 @@ def test_ensure_default_providers_spain_profile_auto_registers_es_fixtures(
 ) -> None:
     from app.core.config import settings
 
+    monkeypatch.setattr(settings, "es_data_mode", "fixture")
     monkeypatch.setattr(settings, "default_import_cost_profile", "SPAIN")
     monkeypatch.setattr(settings, "enable_es_market_fixture", False)
     monkeypatch.setattr(settings, "enable_coches_net_fixture", False)
@@ -113,6 +115,7 @@ def test_germany_profile_no_auto_es_fixtures(monkeypatch: pytest.MonkeyPatch) ->
 def test_explicit_flag_still_works_on_non_spain(monkeypatch: pytest.MonkeyPatch) -> None:
     from app.core.config import settings
 
+    monkeypatch.setattr(settings, "es_data_mode", "fixture")
     monkeypatch.setattr(settings, "default_import_cost_profile", "PORTUGAL")
     monkeypatch.setattr(settings, "enable_es_market_fixture", True)
     monkeypatch.setattr(settings, "enable_coches_net_fixture", False)

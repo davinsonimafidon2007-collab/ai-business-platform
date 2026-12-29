@@ -56,6 +56,7 @@ def test_registry_flag_off(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_registry_flag_on(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(settings, "es_data_mode", "fixture")
     monkeypatch.setattr(settings, "enable_coches_net_html_fixture", True)
     monkeypatch.setattr(settings, "default_import_cost_profile", "GERMANY")
     monkeypatch.setattr(settings, "enable_es_market_fixture", False)

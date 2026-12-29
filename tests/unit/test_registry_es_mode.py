@@ -153,25 +153,22 @@ def test_invalid_mode_raises_runtime_error(
 
 
 def test_default_providers_registered() -> None:
-    """ensure_default_providers registra las fuentes principales por defecto.
-
-    TASK 4 (AUD-005): con la config por defecto (perfil SPAIN y
-    enable_coches_net=True) la fuente española es el scraper REAL de
-    coches.net, no su fixture.
-    """
+    """ensure_default_providers en modo live por defecto no registra fixtures ES en silencio."""
     ProviderRegistry.ensure_default_providers()
 
     providers = ProviderRegistry.list_providers()
     assert "autoscout24" in providers
-    assert "es_market_fixture" in providers
     assert "coches_net" in providers
+    assert "es_market_fixture" not in providers
     assert "coches_net_fixture" not in providers
+    assert "coches_net_html_fixture" not in providers
 
 
 def test_offline_mode_falls_back_to_fixture(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Desactivando el provider real se recupera el modo offline con fixture."""
+    """En modo fixture y desactivando el provider real se recupera el modo offline con fixture."""
     from app.core.config import settings
 
+    monkeypatch.setattr(settings, "es_data_mode", "fixture")
     monkeypatch.setattr(settings, "enable_coches_net", False)
     ProviderRegistry.ensure_default_providers()
 

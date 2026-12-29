@@ -63,7 +63,7 @@ async def test_budget_agent_runs_real_search_with_budget_max():
     assert len(engine.requests) == 1
     search_request = engine.requests[0]
     assert search_request.budget_max == result.max_purchase_price
-    assert search_request.max_results == 100
+    assert search_request.max_results == 25
     assert search_request.brand is None
     assert len(result.results) <= 25
 
@@ -100,7 +100,7 @@ async def test_budget_agent_forwards_vehicle_filters_and_provider_selection():
     assert request.max_mileage == 100000
     assert request.max_year == 2020
     assert request.providers == ["autoscout24"]
-    assert request.max_results == 100
+    assert request.max_results == 10
 
 
 def test_risk_adjusted_profit_penalizes_risk_and_missing_data():

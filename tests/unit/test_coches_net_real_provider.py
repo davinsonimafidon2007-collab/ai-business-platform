@@ -98,7 +98,8 @@ class TestRealAndFixtureDoNotMix:
     def test_fixture_auto_registers_when_real_is_off(
         self, spain_profile: None, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Sin el real (modo offline), el fixture ES sigue disponible."""
+        """Sin el real (modo offline/fixture), el fixture ES sigue disponible."""
+        monkeypatch.setattr(settings, "es_data_mode", "fixture")
         monkeypatch.setattr(settings, "enable_coches_net", False)
         ProviderRegistry.ensure_default_providers()
 
@@ -109,7 +110,8 @@ class TestRealAndFixtureDoNotMix:
     def test_explicit_fixture_flag_still_wins(
         self, spain_profile: None, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """El flag explícito permite forzar el fixture aunque el real esté activo."""
+        """El flag explícito en modo fixture permite forzar el fixture aunque el real esté activo."""
+        monkeypatch.setattr(settings, "es_data_mode", "fixture")
         monkeypatch.setattr(settings, "enable_coches_net", True)
         monkeypatch.setattr(settings, "enable_coches_net_fixture", True)
         ProviderRegistry.ensure_default_providers()

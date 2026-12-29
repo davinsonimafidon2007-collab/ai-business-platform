@@ -4,9 +4,8 @@ from __future__ import annotations
 
 from app.agents.base import BaseAgent
 from app.agents.schemas import BudgetSearchAgentInput, BudgetSearchAgentOutput
-from app.config.import_costs import get_profile  # legacy fallback code below
 from app.models.search import SearchRequest, SearchResult
-from app.services.budget_policy import build_budget_plan
+from app.services.budget_policy import build_budget_plan, risk_adjusted_profit
 from app.services.search_engine import SearchEngineService
 
 
@@ -54,48 +53,65 @@ class BudgetSearchAgent(BaseAgent[BudgetSearchAgentInput, BudgetSearchAgentOutpu
         Resta del capital total los costes fijos del perfil de importación
         y un margen para variables (impuestos, comisión, reparaciones).
         """
+        normalized_reserve = reserve_percentage / 100.0 if reserve_percentage > 1 else reserve_percentage
         return build_budget_plan(
             total_budget,
             profile_name=self.profile_name,
             reserve_amount=reserve_amount,
-            reserve_percentage=reserve_percentage,
+            reserve_percentage=normalized_reserve,
         ).max_purchase_price
 
-        profile = get_profile(self.profile_name)
-        fixed_costs = (
-            profile.transport_cost
-            + profile.registration_cost
-            + profile.inspection_cost
-            + profile.paperwork_cost
-            + profile.miscellaneous_cost
-        )
-        # Reservar un buffer para variables (impuestos + comisión + reparación).
-        # Formula: budget = price + fixed_costs + price * (tax + commission + repair)
-        # => price = (budget - fixed_costs) / (1 + tax + commission + repair)
-        available = max(0.0, total_budget - fixed_costs)
-        variable_buffer = 1.0 + (
-            profile.tax_rate + profile.commission_rate + profile.repair_estimate_rate
-        )
-        return round(available / variable_buffer, 2)
+    @staticmethod
+    def _risk_adjusted_profit(result: SearchResult) -> float:
+        net_profit = getattr(result.profit_analysis, "net_profit", 0.0)
+        confidence = getattr(result.market_estimation, "confidence", 0.0)
+        risk = getattr(result.profit_analysis, "risk_level", "UNKNOWN")
+        return risk_adjusted_profit(net_profit, confidence, risk)
 
     async def _execute(self, input_data: BudgetSearchAgentInput) -> BudgetSearchAgentOutput:
         engine = self._require_engine()
-        max_price = self.calculate_max_purchase_price(input_data.total_budget)
+        normalized_reserve = (
+            input_data.reserve_percentage / 100.0
+            if input_data.reserve_percentage > 1
+            else input_data.reserve_percentage
+        )
+        plan = build_budget_plan(
+            input_data.total_budget,
+            profile_name=self.profile_name,
+            reserve_percentage=normalized_reserve,
+        )
+        max_price = plan.max_purchase_price
 
         if max_price <= 0:
             return BudgetSearchAgentOutput(
                 status="budget_too_low",
                 total_budget=input_data.total_budget,
                 max_purchase_price=max_price,
+                reserve_amount=plan.reserve_amount,
+                estimated_fixed_costs=plan.fixed_costs,
+                estimated_variable_costs=0.0,
+                reserve_percentage=input_data.reserve_percentage,
                 query=input_data.query,
             )
 
-        request = SearchRequest(
-            query=input_data.query,
-            max_results=input_data.max_results,
-            budget_max=max_price,
-            country=input_data.country,
-        )
+        request_kwargs: dict[str, object] = {
+            "query": input_data.query,
+            "max_results": input_data.max_results,
+            "budget_max": max_price,
+            "budget_min": input_data.min_price,
+            "country": input_data.country,
+            "brand": input_data.brand,
+            "model": input_data.model,
+            "min_year": input_data.min_year,
+            "max_year": input_data.max_year,
+            "min_mileage": input_data.min_mileage,
+            "max_mileage": input_data.max_mileage,
+            "fuel_type": input_data.fuel_type,
+            "transmission": input_data.transmission,
+        }
+        if input_data.providers is not None:
+            request_kwargs["providers"] = input_data.providers
+        request = SearchRequest(**request_kwargs)
         engine_result = await engine.search(request)
         results, filtered_out = self._filter_by_min_profit(
             engine_result.results, input_data.profit_margin_min
@@ -105,6 +121,10 @@ class BudgetSearchAgent(BaseAgent[BudgetSearchAgentInput, BudgetSearchAgentOutpu
             status="ok",
             total_budget=input_data.total_budget,
             max_purchase_price=max_price,
+            reserve_amount=plan.reserve_amount,
+            estimated_fixed_costs=plan.fixed_costs,
+            estimated_variable_costs=round(max_price * plan.variable_rate, 2),
+            reserve_percentage=input_data.reserve_percentage,
             query=input_data.query,
             results=results,
             summary=engine_result.summary,
