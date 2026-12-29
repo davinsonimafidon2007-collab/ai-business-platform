@@ -16,9 +16,12 @@ from app.core.config import settings
 from app.database import get_db_session
 from app.dependencies.auth import get_current_user
 from app.api.v1.dependencies import get_search_engine_service
+from app.api.v1.dependencies import get_vision_provider
 from app.models.manual_candidate import ManualCandidate, ManualCandidateImage
 from app.models.user import User
 from app.services.manual_candidate_adapter import missing_economic_fields, to_vehicle_search_result
+from app.models.vision import VisionImage
+from app.services.listing_extractor import extract_listing
 
 router = APIRouter(prefix="/manual-candidates", tags=["manual-candidates"])
 FIELDS = ("brand", "model", "version", "year", "mileage", "price", "fuel", "power", "transmission", "engine_capacity", "location", "seller_type", "equipment", "declared_defects", "maintenance")
@@ -129,16 +132,15 @@ async def get_candidate(candidate_id: str, session: AsyncSession = Depends(get_d
 
 
 @router.post("/{candidate_id}/extract")
-async def extract_candidate(candidate_id: str, session: AsyncSession = Depends(get_db_session), user: User = Depends(get_current_user)) -> dict[str, Any]:
+async def extract_candidate(candidate_id: str, session: AsyncSession = Depends(get_db_session), user: User = Depends(get_current_user), provider=Depends(get_vision_provider)) -> dict[str, Any]:
     candidate = await _owned(candidate_id, user, session)
-    # VisionService currently produces inspection observations, not structured
-    # listing fields. Never use its mock provider or fabricate an extraction.
-    candidate.extraction_status = "PROVIDER_UNAVAILABLE"
-    data = candidate.extracted or _empty_extraction()
-    candidate.extracted = data
+    images = [VisionImage(photo_id=image.id, file_path=image.storage_path) for image in candidate.images]
+    extraction = await extract_listing(provider, images)
+    candidate.extraction_status = extraction["status"]
+    candidate.extracted = extraction.get("fields") or _empty_extraction()
     candidate.updated_at = datetime.now(UTC)
     await session.commit()
-    return {"candidate": _read(candidate), "message": "No hay proveedor real de extracción estructurada configurado; no se han inventado datos."}
+    return {"candidate": _read(candidate), "provider": extraction.get("provider"), "status": extraction["status"]}
 
 
 @router.post("/{candidate_id}/analyze")
