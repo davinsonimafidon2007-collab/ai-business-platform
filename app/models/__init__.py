@@ -27,6 +27,7 @@ from app.models.role import Role
 from app.models.search import Search
 from app.models.search_history import SearchHistory
 from app.models.search_order import SearchOrder, SearchOrderVehicle
+from app.models.manual_candidate import ManualCandidate, ManualCandidateImage
 from app.models.user import User
 from app.models.vehicle import Vehicle
 from app.models.vehicle_evaluation import VehicleEvaluation
