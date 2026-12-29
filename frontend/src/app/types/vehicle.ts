@@ -229,6 +229,16 @@ export interface ProviderIssue {
 export interface SearchAPIResponse {
   summary: SearchSummary;
   results: SearchResultItem[];
+  ranking_mode?: string;
+  budget_analysis?: {
+    total_budget: number;
+    max_purchase_price: number;
+    fixed_costs: number;
+    estimated_variable_costs: number;
+    reserve_amount: number;
+    reserve_percentage: number;
+    variable_buffer_pct: number;
+  };
   provider_issues?: ProviderIssue[];
   total_budget?: number | null;
   reserve_amount?: number | null;
@@ -250,6 +260,7 @@ export interface SearchAPIRequest {
   model?: string;
   min_year?: number;
   max_year?: number;
+  max_age_years?: number;
   min_mileage?: number;
   max_mileage?: number;
   fuel_type?: string;
@@ -277,6 +288,9 @@ export interface SearchFilters {
   min_year?: number;
   max_year?: number;
   provider?: string;
+  providers?: string[];
+  max_age_years?: number;
+  profit_margin_min?: number;
   sort_by?: string;
   sort_order?: "asc" | "desc";
   /** Importe total de la operación (EUR) para la búsqueda en segundo plano. */

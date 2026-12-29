@@ -14,7 +14,9 @@ export function useSearchVehicles() {
   return useMutation<SearchAPIResponse, Error, SearchAPIRequest>({
     mutationFn: async (params: SearchAPIRequest) => {
       const startedAt = performance.now();
-      const result = await searchService.searchVehicles(params);
+      const result = params.total_budget != null
+        ? await searchService.searchByBudget(params)
+        : await searchService.searchVehicles(params);
       const elapsedSeconds = (performance.now() - startedAt) / 1000;
       return { ...result, __elapsedSeconds: elapsedSeconds } as SearchAPIResponse & {
         __elapsedSeconds: number;
@@ -71,7 +73,7 @@ export function useDeleteSearch() {
 export function formatFiltersForApi(filters: SearchFilters): SearchAPIRequest {
   return {
     query: filters.query || filters.brand || "*",
-    providers: filters.provider ? [filters.provider] : undefined,
+    providers: filters.providers?.length ? filters.providers : (filters.provider ? [filters.provider] : undefined),
     max_results: 30,
     min_price: filters.min_price || undefined,
     max_price: filters.max_price || undefined,
@@ -85,7 +87,9 @@ export function formatFiltersForApi(filters: SearchFilters): SearchAPIRequest {
     transmission: filters.transmission || undefined,
     total_budget: filters.total_budget ?? undefined,
     reserve_amount: filters.reserve_amount ?? undefined,
-    reserve_percentage: filters.reserve_percentage != null ? filters.reserve_percentage / 100 : undefined,
+    reserve_percentage: filters.reserve_percentage,
     cost_profile: filters.cost_profile || undefined,
+    max_age_years: filters.max_age_years,
+    profit_margin_min: filters.profit_margin_min,
   };
 }

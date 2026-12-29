@@ -61,7 +61,7 @@ def _read(candidate: ManualCandidate) -> dict[str, Any]:
         "original_url": candidate.original_url, "extraction_status": candidate.extraction_status,
         "deduplication_status": candidate.deduplication_status, "extracted": candidate.extracted,
         "economics": economics,
-        "images": [{"id": image.id, "sha256": image.sha256, "upload_order": image.upload_order} for image in candidate.images],
+        "images": [{"id": image.id, "sha256": image.sha256, "upload_order": image.upload_order, "storage_path": image.storage_path} for image in candidate.images],
         "created_at": candidate.created_at, "updated_at": candidate.updated_at,
     }
 
@@ -130,6 +130,11 @@ async def upload_images(candidate_id: str, files: list[UploadFile] = File(...), 
         candidate.updated_at = datetime.now(UTC)
     await session.commit()
     return {"candidate": _read(candidate), "added": added, "duplicates": duplicates, "extraction": "not_started"}
+
+
+@router.get("/global-ranking", include_in_schema=False)
+async def global_ranking_route(session: AsyncSession = Depends(get_db_session), user: User = Depends(get_current_user)) -> dict[str, Any]:
+    return await global_ranking(session=session, user=user)
 
 
 @router.get("/{candidate_id}")

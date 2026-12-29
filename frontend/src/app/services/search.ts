@@ -26,7 +26,9 @@ export const searchService = {
       variable_buffer_pct: number;
     }>("/budget-search/search", {
       total_budget: params.total_budget,
-      reserve_percentage: params.reserve_percentage ?? 15,
+      reserve_percentage: params.reserve_percentage != null
+        ? (params.reserve_percentage <= 1 ? params.reserve_percentage * 100 : params.reserve_percentage)
+        : 15,
       profit_margin_min: params.profit_margin_min ?? 0,
       query: params.query,
       max_results: params.max_results ?? 30,

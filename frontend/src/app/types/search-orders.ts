@@ -31,7 +31,6 @@ export interface CreateSearchOrderRequest {
   reserve_percentage?: number;
   profit_margin_min?: number;
   reserve_amount?: number | null;
-  reserve_percentage?: number;
   profile?: string;
   filters?: Record<string, unknown>;
 }
