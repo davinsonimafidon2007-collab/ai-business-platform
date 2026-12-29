@@ -199,6 +199,7 @@ export interface SearchResultItem {
   opportunity: OpportunityAnalysis | null;
   negotiation: NegotiationResult | null;
   risk_adjusted_profit?: number;
+  data_quality_warnings?: string[];
 }
 
 // =============================================================================
@@ -257,6 +258,7 @@ export interface SearchAPIRequest {
   reserve_amount?: number | null;
   reserve_percentage?: number;
   cost_profile?: string;
+  profit_margin_min?: number;
 }
 
 // =============================================================================
