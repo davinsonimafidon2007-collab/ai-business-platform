@@ -8,7 +8,7 @@ Cuando encuentra vehículos, el usuario ve el badge "X nuevos" y puede listarlos
 from __future__ import annotations
 
 import json
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status

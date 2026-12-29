@@ -28,7 +28,7 @@ class ManualCandidate(Base):
     _economics_json: Mapped[str | None] = mapped_column("economics_json", Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(UTC), server_default=func.now(), nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(UTC), server_default=func.now(), onupdate=lambda: datetime.now(UTC), nullable=False)
-    images: Mapped[list["ManualCandidateImage"]] = relationship("ManualCandidateImage", back_populates="candidate", cascade="all, delete-orphan")
+    images: Mapped[list[ManualCandidateImage]] = relationship("ManualCandidateImage", back_populates="candidate", cascade="all, delete-orphan")
 
     @property
     def extracted(self) -> dict[str, Any]:

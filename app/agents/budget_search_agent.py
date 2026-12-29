@@ -5,8 +5,8 @@ from __future__ import annotations
 from app.agents.base import BaseAgent
 from app.agents.schemas import BudgetSearchAgentInput, BudgetSearchAgentOutput
 from app.config.import_costs import get_profile  # legacy fallback code below
-from app.services.budget_policy import build_budget_plan
 from app.models.search import SearchRequest, SearchResult
+from app.services.budget_policy import build_budget_plan
 from app.services.search_engine import SearchEngineService
 
 

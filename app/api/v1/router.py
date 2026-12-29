@@ -20,9 +20,9 @@ from app.api.v1.auth import router as auth_router
 from app.api.v1.budget_search import router as budget_search_router
 from app.api.v1.dashboard import router as dashboard_router
 from app.api.v1.deals import router as deals_router
+from app.api.v1.manual_candidates import router as manual_candidates_router
 from app.api.v1.metrics import router as metrics_router
 from app.api.v1.mobile import router as mobile_router
-from app.api.v1.manual_candidates import router as manual_candidates_router
 from app.api.v1.notifications import router as notifications_router
 from app.api.v1.opportunities import router as opportunities_router
 from app.api.v1.routes.health import router as health_router

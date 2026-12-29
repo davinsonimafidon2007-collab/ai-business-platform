@@ -8,8 +8,8 @@ que el frontend muestre el badge "X nuevos" (PERSONAL.NOAUTH).
 
 from __future__ import annotations
 
-import time
 import json
+import time
 from datetime import UTC, datetime
 from typing import Any
 

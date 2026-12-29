@@ -8,6 +8,7 @@ from app.models.inspection import (
     InspectionPhoto,
     InspectionSession,
 )
+from app.models.manual_candidate import ManualCandidate, ManualCandidateImage
 from app.models.negotiation import (
     DefectItem,
     InspectionResult,
@@ -27,7 +28,6 @@ from app.models.role import Role
 from app.models.search import Search
 from app.models.search_history import SearchHistory
 from app.models.search_order import SearchOrder, SearchOrderVehicle
-from app.models.manual_candidate import ManualCandidate, ManualCandidateImage
 from app.models.user import User
 from app.models.vehicle import Vehicle
 from app.models.vehicle_evaluation import VehicleEvaluation
@@ -53,6 +53,8 @@ __all__ = [
     "InspectionPhoto",
     "InspectionResult",
     "InspectionSession",
+    "ManualCandidate",
+    "ManualCandidateImage",
     "NegotiationArgument",
     "NegotiationInput",
     "NegotiationRecommendation",

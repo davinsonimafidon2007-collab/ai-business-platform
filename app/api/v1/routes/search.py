@@ -44,13 +44,13 @@ from app.dependencies.auth import require_search
 from app.models.search_history import SearchHistory
 from app.models.user import User
 from app.repositories.search_history_repository import SearchHistoryRepository
+from app.services.budget_policy import build_budget_plan
 from app.services.cost_breakdown_labels import build_cost_lines
 from app.services.metrics_service import record_opportunity_generated, record_search_request
 from app.services.profit_coherence import build_coherence_warnings
 from app.services.provider_issue_labels import build_provider_issue_payloads
 from app.services.recommendation_labels import recommendation_label_es, risk_label_es
 from app.services.search_engine import SearchEngineService
-from app.services.budget_policy import build_budget_plan
 from app.services.search_response_cache import (
     build_search_cache_key,
     get_cached_search_response,
@@ -190,6 +190,13 @@ def _build_search_result_item(result: Any) -> SearchResultItem:
             market_price=market_price,
         )
 
+        raw_sale_price_source = getattr(pa, "sale_price_source", "estimated")
+        sale_price_source = (
+            raw_sale_price_source if isinstance(raw_sale_price_source, str) and raw_sale_price_source else "estimated"
+        )
+        raw_uncertainty = getattr(pa, "uncertainty", ())
+        uncertainty_items = raw_uncertainty if isinstance(raw_uncertainty, (list, tuple)) else ()
+
         profit_analysis_schema = ProfitAnalysisSchema(
             purchase_price=getattr(pa, "purchase_price", 0.0) or 0.0,
             transport_cost=getattr(pa, "transport_cost", 0.0) or 0.0,
@@ -210,7 +217,7 @@ def _build_search_result_item(result: Any) -> SearchResultItem:
             recommendation_label_es=recommendation_label_es(recommendation or "UNKNOWN"),
             risk_label_es=risk_label_es(risk_level or "UNKNOWN"),
             coherence_warnings=coherence_warnings,
-            sale_price_source=getattr(pa, "sale_price_source", "estimated") or "estimated",
+            sale_price_source=sale_price_source,
             scenarios=[
                 ProfitScenarioSchema(
                     label=getattr(scenario, "label", "unknown"),
@@ -218,7 +225,7 @@ def _build_search_result_item(result: Any) -> SearchResultItem:
                     net_profit=getattr(scenario, "net_profit", 0.0) or 0.0,
                     roi_percentage=getattr(scenario, "roi_percentage", 0.0) or 0.0,
                 )
-                for scenario in (getattr(pa, "uncertainty", ()) or ())
+                for scenario in uncertainty_items
             ],
             cost_breakdown=cost_breakdown_schema or CostBreakdownSchema(
                 purchase_price=0.0, transport_cost=0.0, registration_cost=0.0,
