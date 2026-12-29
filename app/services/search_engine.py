@@ -170,9 +170,17 @@ class SearchEngineService:
 
     async def analyze_manual_vehicle(self, vehicle: object, *, comparable_providers: list[str] | None = None) -> SearchResult:
         """Analiza un DTO manual con el mismo pipeline que un anuncio automático."""
-        return await self._orchestrator._analyzer.analyze(  # noqa: SLF001
+        result = await self._orchestrator._analyzer.analyze(  # noqa: SLF001
             vehicle, comparable_providers=comparable_providers
         )
+        from app.services.budget_policy import risk_adjusted_profit
+        return result.model_copy(update={
+            "risk_adjusted_profit": risk_adjusted_profit(
+                getattr(result.profit_analysis, "net_profit", 0.0),
+                getattr(result.market_estimation, "confidence", 0.0),
+                getattr(result.profit_analysis, "risk_level", "UNKNOWN"),
+            )
+        })
 
     # ------------------------------------------------------------------
     # Métodos internos
