@@ -15,8 +15,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import settings
 from app.database import get_db_session
 from app.dependencies.auth import get_current_user
+from app.api.v1.dependencies import get_search_engine_service
 from app.models.manual_candidate import ManualCandidate, ManualCandidateImage
 from app.models.user import User
+from app.services.manual_candidate_adapter import missing_economic_fields, to_vehicle_search_result
 
 router = APIRouter(prefix="/manual-candidates", tags=["manual-candidates"])
 FIELDS = ("brand", "model", "version", "year", "mileage", "price", "fuel", "power", "transmission", "engine_capacity", "location", "seller_type", "equipment", "declared_defects", "maintenance")
@@ -41,10 +43,15 @@ def _empty_extraction() -> dict[str, Any]:
 
 
 def _read(candidate: ManualCandidate) -> dict[str, Any]:
+    try:
+        economics = json.loads(candidate._economics_json or "{}")
+    except (TypeError, json.JSONDecodeError):
+        economics = {}
     return {
         "id": candidate.id, "session_id": candidate.session_id, "source": candidate.source,
         "original_url": candidate.original_url, "extraction_status": candidate.extraction_status,
         "deduplication_status": candidate.deduplication_status, "extracted": candidate.extracted,
+        "economics": economics,
         "images": [{"id": image.id, "sha256": image.sha256, "upload_order": image.upload_order} for image in candidate.images],
         "created_at": candidate.created_at, "updated_at": candidate.updated_at,
     }
@@ -132,3 +139,22 @@ async def extract_candidate(candidate_id: str, session: AsyncSession = Depends(g
     candidate.updated_at = datetime.now(UTC)
     await session.commit()
     return {"candidate": _read(candidate), "message": "No hay proveedor real de extracción estructurada configurado; no se han inventado datos."}
+
+
+@router.post("/{candidate_id}/analyze")
+async def analyze_candidate(candidate_id: str, session: AsyncSession = Depends(get_db_session), user: User = Depends(get_current_user), engine=Depends(get_search_engine_service)) -> dict[str, Any]:
+    """Pasa un candidato extraído por el pipeline económico existente."""
+    candidate = await _owned(candidate_id, user, session)
+    vehicle = to_vehicle_search_result(candidate)
+    missing = missing_economic_fields(vehicle)
+    if missing:
+        candidate.extraction_status = "INCOMPLETE"
+        await session.commit()
+        return {"candidate": _read(candidate), "status": "INCOMPLETE", "missing_fields": missing, "message": "Faltan datos esenciales; no se calcula rentabilidad."}
+    result = await engine.analyze_manual_vehicle(vehicle)
+    payload = {"source": "manual", "risk_adjusted_profit": result.risk_adjusted_profit, "net_profit": getattr(result.profit_analysis, "net_profit", None), "roi": getattr(result.profit_analysis, "roi_percentage", None)}
+    candidate._economics_json = json.dumps(payload, ensure_ascii=False)
+    candidate.extraction_status = "ANALYZED"
+    candidate.updated_at = datetime.now(UTC)
+    await session.commit()
+    return {"candidate": _read(candidate), "status": "ANALYZED", "analysis": payload}

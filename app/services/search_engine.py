@@ -168,6 +168,12 @@ class SearchEngineService:
             providers_succeeded=providers_succeeded,
         )
 
+    async def analyze_manual_vehicle(self, vehicle: object, *, comparable_providers: list[str] | None = None) -> SearchResult:
+        """Analiza un DTO manual con el mismo pipeline que un anuncio automático."""
+        return await self._orchestrator._analyzer.analyze(  # noqa: SLF001
+            vehicle, comparable_providers=comparable_providers
+        )
+
     # ------------------------------------------------------------------
     # Métodos internos
     # ------------------------------------------------------------------
