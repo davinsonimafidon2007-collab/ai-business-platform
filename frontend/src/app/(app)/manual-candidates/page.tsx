@@ -13,6 +13,14 @@ import {
   eur,
   pct,
 } from "@/app/services/manualCandidates";
+import {
+  getExpediente,
+  upsertExpediente,
+  updateDocumento,
+  type DocumentoUpdate,
+  type ExpedienteUpdate,
+  type ImportExpediente,
+} from "@/app/services/importExpediente";
 import { Button } from "@/app/components/ui/button";
 
 const FIELDS = [
@@ -79,6 +87,38 @@ export default function ManualCandidatesPage() {
       queryClient.invalidateQueries({ queryKey: ["manual-candidates-ranking"] });
     },
   });
+
+  const [expediente, setExpediente] = useState<ImportExpediente | null>(null);
+
+  const upsertExpedienteMut = useMutation({
+    mutationFn: (body?: ExpedienteUpdate) =>
+      upsertExpediente(candidateId, body ?? {}),
+    onSuccess: (data) => setExpediente(data),
+  });
+
+  const updateDocumentoMut = useMutation({
+    mutationFn: ({ clave, body }: { clave: string; body: DocumentoUpdate }) =>
+      updateDocumento(candidateId, clave, body),
+    onSuccess: (data) => setExpediente(data),
+  });
+
+  // Carga el expediente del candidato (o lo crea en borrador si aún no existe)
+  useEffect(() => {
+    if (!candidateId) return;
+    let mounted = true;
+    getExpediente(candidateId)
+      .then((data) => {
+        if (mounted) setExpediente(data);
+      })
+      .catch((err: any) => {
+        if (mounted && err?.response?.status === 404) {
+          upsertExpedienteMut.mutate(undefined);
+        }
+      });
+    return () => {
+      mounted = false;
+    };
+  }, [candidateId, upsertExpedienteMut]);
 
   const ensureSession = useCallback(() => {
     if (!sessionId) {
@@ -380,6 +420,177 @@ export default function ManualCandidatesPage() {
                 </table>
               {(ranking?.total ? <p className="mt-2 text-xs text-secondary-500 dark:text-secondary-400">{ranking.total} candidato(s) en el ranking</p> : null)}
               </div>
+            )}
+          </div>
+
+          {/* Paso 6: Expediente de importación */}
+          <div className="rounded-lg border border-secondary-200 bg-secondary-50 p-4 dark:border-secondary-700 dark:bg-secondary-900/40">
+            <h2 className="text-lg font-bold text-secondary-900 dark:text-secondary-100 mb-3">
+              6. Expediente de importación
+            </h2>
+            <p className="text-secondary-500 dark:text-secondary-400 text-sm mb-4">
+              Checklist de documentos para importar el vehículo: Teil I/II y COC
+              en Alemania, factura e IEDMT (modelo 576), ITV de importación y
+              matrícula en la DGT en España.
+            </p>
+            {expediente ? (
+              <>
+                <div className="flex flex-wrap justify-between items-center mb-4 gap-4">
+                  <div>
+                    <span
+                      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                        expediente.status === "completado"
+                          ? "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400"
+                          : expediente.status === "en_curso"
+                          ? "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400"
+                          : "bg-secondary-100 text-secondary-500 dark:bg-secondary-800 dark:text-secondary-400"
+                      }`}
+                    >
+                      {expediente.status_label}
+                    </span>
+                  </div>
+                  <div className="text-right hidden sm:block">
+                    <div className="text-xs text-secondary-500">Progreso</div>
+                    <div className="text-lg font-bold text-secondary-900 dark:text-secondary-100">
+                      {expediente.progreso}%
+                    </div>
+                  </div>
+                </div>
+                <div className="w-full bg-secondary-200 rounded-full h-2 dark:bg-secondary-700 mb-2">
+                  <div
+                    className="bg-primary-600 h-2 rounded-full transition-all duration-300"
+                    style={{ width: `${expediente.progreso}%` }}
+                  />
+                </div>
+                <p className="text-xs text-secondary-500 mb-4">
+                  {expediente.documentos_pendientes.length} documento(s)
+                  pendiente(s){expediente.puede_completarse
+                    ? " — puede marcarse el expediente como completado"
+                    : ""}
+                </p>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm border-collapse">
+                    <thead>
+                      <tr className="bg-secondary-100 dark:bg-secondary-800/40">
+                        <th className="px-3 py-2 text-left text-xs font-medium text-secondary-600 dark:text-secondary-300">
+                          Documento
+                        </th>
+                        <th className="px-3 py-2 text-left text-xs font-medium text-secondary-600 dark:text-secondary-300 w-48">
+                          Estado
+                        </th>
+                        <th className="px-3 py-2 text-left text-xs font-medium text-secondary-600 dark:text-secondary-300 w-44">
+                          Fecha
+                        </th>
+                        <th className="px-3 py-2 text-left text-xs font-medium text-secondary-600 dark:text-secondary-300">
+                          Notas
+                        </th>
+                        <th className="px-3 py-2 text-right text-xs font-medium text-secondary-600 dark:text-secondary-300 w-24">
+                          Guardar
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {expediente.documentos.map((doc) => (
+                        <tr
+                          key={doc.clave}
+                          className="border-b border-secondary-100 dark:border-secondary-700/40"
+                        >
+                          <td className="px-3 py-2 text-secondary-900 dark:text-secondary-100">
+                            {doc.etiqueta}
+                          </td>
+                          <td className="px-3 py-2">
+                            <select
+                              value={doc.estado}
+                              onChange={(e) =>
+                                updateDocumentoMut.mutate({
+                                  clave: doc.clave,
+                                  body: {
+                                    estado: e.target.value as DocumentoUpdate["estado"],
+                                  },
+                                })
+                              }
+                              disabled={updateDocumentoMut.isPending}
+                              className="rounded-md border border-secondary-300 bg-white px-2 py-1.5 text-sm dark:border-secondary-600 dark:bg-secondary-900 dark:text-secondary-100"
+                            >
+                              <option value="pendiente">Pendiente</option>
+                              <option value="completado">Completado</option>
+                              <option value="no_aplica">No aplica</option>
+                            </select>
+                          </td>
+                          <td className="px-3 py-2">
+                            <input
+                              type="date"
+                              value={doc.fecha ?? ""}
+                              onChange={(e) =>
+                                updateDocumentoMut.mutate({
+                                  clave: doc.clave,
+                                  body: {
+                                    estado: doc.estado,
+                                    fecha: e.target.value || null,
+                                  },
+                                })
+                              }
+                              disabled={updateDocumentoMut.isPending}
+                              className="rounded-md border border-secondary-300 bg-white px-2 py-1.5 text-sm dark:border-secondary-600 dark:bg-secondary-900 dark:text-secondary-100"
+                            />
+                          </td>
+                          <td className="px-3 py-2">
+                            <input
+                              type="text"
+                              value={doc.notas ?? ""}
+                              onChange={(e) =>
+                                updateDocumentoMut.mutate({
+                                  clave: doc.clave,
+                                  body: {
+                                    estado: doc.estado,
+                                    notas: e.target.value || null,
+                                  },
+                                })
+                              }
+                              placeholder="Notas…"
+                              disabled={updateDocumentoMut.isPending}
+                              className="rounded-md border border-secondary-300 bg-white px-2 py-1.5 text-sm dark:border-secondary-600 dark:bg-secondary-900 dark:text-secondary-100"
+                            />
+                          </td>
+                          <td className="px-3 py-2 text-right">
+                            {updateDocumentoMut.isPending ? (
+                              <span className="text-xs text-primary-600 dark:text-primary-400">
+                                Guardando…
+                              </span>
+                            ) : (
+                              <span className="text-xs text-secondary-400">
+                                Guardado al instante
+                              </span>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                {expediente.puede_completarse && (
+                  <div className="mt-3 flex items-center gap-2">
+                    <Button
+                      variant="outline"
+                      onClick={() =>
+                        upsertExpedienteMut.mutate({
+                          status: "completado",
+                        })
+                      }
+                      disabled={upsertExpedienteMut.isPending}
+                    >
+                      Marcar expediente como completado
+                    </Button>
+                    <span className="text-xs text-secondary-500 dark:text-secondary-400">
+                      Todos los documentos están resueltos.
+                    </span>
+                  </div>
+                )}
+              </>
+            ) : (
+              <p className="text-secondary-500 dark:text-secondary-400 text-sm">
+                Cargando expediente…
+              </p>
             )}
           </div>
         </>
