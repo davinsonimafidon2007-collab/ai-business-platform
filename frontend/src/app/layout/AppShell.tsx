@@ -25,6 +25,8 @@ const PAGE_TITLES: Record<string, string> = {
   "/approvals": "Aprobaciones",
   "/workflows": "Workflows",
   "/history": "Historial",
+  "/import-calculator": "Calculadora",
+  "/manual-candidates": "Candidatos manuales",
   "/more": "Más",
   "/settings": "Configuración",
 };

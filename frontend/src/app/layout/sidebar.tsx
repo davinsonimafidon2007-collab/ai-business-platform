@@ -16,6 +16,7 @@ import {
   History,
   Shield,
   ShieldCheck,
+  Calculator,
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/app/utils/cn";
@@ -48,6 +49,8 @@ export function Sidebar() {
     { name: "Workflows", href: "/workflows/", icon: Workflow },
     { name: "API keys", href: "/api-keys/", icon: KeyRound },
     { name: "Historial", href: "/history/", icon: History },
+    { name: "Calculadora", href: "/import-calculator/", icon: Calculator },
+    { name: "Candidatos manuales", href: "/manual-candidates/", icon: Briefcase },
   ];
 
   const adminNavigation: NavItem[] = [

@@ -31,6 +31,7 @@ from app.services.global_candidate_ranking import (
 from app.services.listing_extractor import extract_listing
 from app.services.manual_candidate_adapter import missing_economic_fields, to_vehicle_search_result
 from app.services.profit_coherence import build_coherence_warnings
+from app.services.text_listing_extractor import extract_text_listing
 
 router = APIRouter(prefix="/manual-candidates", tags=["manual-candidates"])
 FIELDS = ("brand", "model", "version", "year", "mileage", "price", "fuel", "power", "transmission", "engine_capacity", "location", "seller_type", "equipment", "declared_defects", "maintenance")
@@ -52,6 +53,12 @@ class CandidateCreate(BaseModel):
 
 class UrlUpdate(BaseModel):
     original_url: AnyHttpUrl | None = None
+
+
+class TextExtractRequest(BaseModel):
+    """Cuerpo de la petición de extracción desde texto pegado."""
+
+    text: str = Field(..., min_length=1, description="Texto del anuncio pegado por el usuario.")
 
 
 def _empty_extraction() -> dict[str, Any]:
@@ -537,6 +544,35 @@ async def extract_candidate(candidate_id: str, session: AsyncSession = Depends(g
     candidate.updated_at = datetime.now(UTC)
     await session.commit()
     return {"candidate": _read(candidate), "provider": extraction.get("provider"), "status": extraction["status"]}
+
+
+@router.post("/{candidate_id}/extract-text")
+async def extract_candidate_from_text(
+    candidate_id: str,
+    data: TextExtractRequest,
+    session: AsyncSession = Depends(get_db_session),
+    user: User = Depends(get_current_user),
+    provider=Depends(get_vision_provider),
+) -> dict[str, Any]:
+    """Extrae campos de un anuncio desde texto pegado por el usuario.
+
+    El usuario pega la descripción de un anuncio (por ejemplo, copiada de
+    mobile.de o AutoScout24 en su navegador) y el sistema extrae los campos
+    estructurados (marca, modelo, precio, año, km, combustible, etc.) para
+    rellenar el candidato manual. No hace scraping ni accede a anuncios de
+    terceros: solo procesa el texto que el usuario proporciona.
+    """
+    candidate = await _owned(candidate_id, user, session)
+    extraction = await extract_text_listing(provider, data.text.strip())
+    candidate.extraction_status = extraction["status"]
+    candidate.extracted = extraction.get("fields") or _empty_extraction()
+    candidate.updated_at = datetime.now(UTC)
+    await session.commit()
+    return {
+        "candidate": _read(candidate),
+        "provider": extraction.get("provider"),
+        "status": extraction["status"],
+    }
 
 
 @router.post("/{candidate_id}/analyze")
