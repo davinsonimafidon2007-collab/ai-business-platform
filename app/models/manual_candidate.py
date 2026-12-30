@@ -4,13 +4,16 @@ from __future__ import annotations
 import hashlib
 import json
 from datetime import UTC, datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 from sqlalchemy import DateTime, ForeignKey, Index, Integer, String, Text, Uuid, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base
+
+if TYPE_CHECKING:
+    from app.models.import_expediente import ImportExpediente
 
 
 class ManualCandidate(Base):
@@ -29,6 +32,9 @@ class ManualCandidate(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(UTC), server_default=func.now(), nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(UTC), server_default=func.now(), onupdate=lambda: datetime.now(UTC), nullable=False)
     images: Mapped[list[ManualCandidateImage]] = relationship("ManualCandidateImage", back_populates="candidate", cascade="all, delete-orphan")
+    import_expediente: Mapped[ImportExpediente | None] = relationship(
+        "ImportExpediente", back_populates="candidate", uselist=False, cascade="all, delete-orphan"
+    )
 
     @property
     def extracted(self) -> dict[str, Any]:

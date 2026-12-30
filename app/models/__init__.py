@@ -3,6 +3,7 @@ from app.models.base import Base
 from app.models.cached_market import CachedMarketData
 from app.models.deal import Deal, DealStatus, DealStatusHistory
 from app.models.feature_flag import FeatureFlag
+from app.models.import_expediente import ImportExpediente
 from app.models.inspection import (
     InspectionObservation,
     InspectionPhoto,
@@ -53,6 +54,7 @@ __all__ = [
     "InspectionPhoto",
     "InspectionResult",
     "InspectionSession",
+    "ImportExpediente",
     "ManualCandidate",
     "ManualCandidateImage",
     "NegotiationArgument",
