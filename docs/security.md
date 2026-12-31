@@ -55,6 +55,30 @@ natural de `@capacitor/cli@6: ^6.1.11`) por análisis de exposición:
 Revisar al actualizar a Capacitor 7+ (su CLI ya usa tar moderno) o si aparece
 cualquier nuevo consumidor de `tar` que procese entradas externas.
 
+### Estado de los avisos de dependencias (P004)
+
+`npm audit` reporta 21 avisos (1 crítico, 12 altos, 8 moderados). La crítica y
+la mayoría de los altos son `node-tar` (transitivo de `@capacitor/cli@6`) y
+`zod`.
+
+- **`node-tar` (crítico, 1) + varios altos**: riesgo aceptado y documentado más
+  arriba. La única versión con fix es `tar@7`, pero `@capacitor/cli@6` rompe
+  con `tar@7` (`extractTemplate()` falla por resolución ESM). Subir a
+  Capacitor 7+/9 es una **migración mayor** que requiere validar `cap sync
+  android`, el build del APK/AAB y el bundle web; no es segura de hacer sin
+  probar en dispositivo real (pendiente de P005).
+- **`zod@<4.6.6` (alto)**: fix disponible en `zod@4.6.7` (cambio mayor). Se
+  dejará para la misma tarea de actualización de dependencias mayores.
+- **Moderados (8)**: sin fix directo sin romper el árbol de dependencias.
+
+**Decisión (P004):** no se aplica `npm audit fix --force` porque forzarías
+Capacitor 9 + zod 4, cambios mayores sin validación en dispositivo ni en el
+build de producción. Los avisos quedan como **riesgo aceptado/documentado** y
+se resuelven en la tarea de actualización de dependencias mayores, previa a
+cualquier exposición en VPS. Esto no bloquea el flujo de importación
+personal (candidato → expediente → coste/ROI), que funciona con las
+dependencias actuales.
+
 ## Verificación
 
 Ejecutar las herramientas de verificación de seguridad:
