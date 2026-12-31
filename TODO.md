@@ -171,14 +171,25 @@ definido en `frontend/vitest.config.ts`):
 - [x] P010 — Límites de uso personal: `README.md` "Límites importantes" +
   `AGENTS.md`; estimaciones no son asesoramiento fiscal/mecánico.
 
-## Pendiente (requiere recursos externos del usuario)
-- [ ] P005 — Verificación en dispositivo real: `http://192.168.1.138:8000/api/v1/health`
-  desde Chrome móvil y rebuild APK con `.env.local` (IP LAN).
-- [ ] P006 — Smoke live AS24 `scripts/smoke_as24_live.py` (necesita red real a
-  autoscout24.de; bloqueado en este entorno de sandbox).
-- [ ] P007 — Despliegue VPS real: `docker-compose.prod.yml` + `.env.personal`
-  con secrets propios (DOMAIN, JWT_SECRET_KEY, POSTGRES_*, REDIS_PASSWORD);
-  último intento falló por secrets ausentes.
+## Pendiente (solo verificación externa, requiere tu dispositivo)
+- [ ] P005 — Verificación en dispositivo real: iPhone/Safari o Android físico
+  accediendo a `http://<IP-LAN-del-portátil>:3001` desde casa (misma WiFi).
+  Si quieres app nativa iOS, necesitas Mac + Xcode (Capacitor iOS).
+- [ ] P006 — Smoke live AS24 `scripts/smoke_as24_live.py` (opcional: confirma
+  proveedor en red real; bloqueado en este sandbox de desarrollo).
+- [x] P007 — **Descartado**: no se usa VPS. La app se ejecuta en local con el
+  portátil (backend en `0.0.0.0` + frontend). Desde casa, el móvil se conecta a
+  `http://<IP-LAN>:3001` (misma WiFi). Fuera de casa, crear hotspot WiFi con
+  el portátil. Ver `docs/USO_LOCAL_SIN_VPS.md`.
+
+## Decisiones de producto (2026-12-31)
+
+- **No VPS:** la app se usa en local con el portátil; no se necesita dominio,
+  Caddy ni secrets de servidor. Ver `docs/USO_LOCAL_SIN_VPS.md`.
+- **Issue #27 descartado:** no se necesita mobile.de. AutoScout24 es la fuente
+  primaria y coches.net sigue disponible (proveedor real activo por defecto,
+  funciona desde IP residencial). OpenClaw es opcional. Keystore/firma iOS
+  solo si se hace build nativo en Xcode (requiere Mac + cuenta de desarrollador).
 
 ## Residual (ops, no código)
 - [ ] (opcional) SMTP real — solo si quieres alertas por email

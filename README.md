@@ -108,7 +108,7 @@ uv run python scripts/release_check.py
 | Frontend | 86.97% stmts, 83.23% branches, 88.23% funcs, 89.59% lines | 257 tests pasaron localmente en Node 22 |
 | Backend | Gate ≥70% en módulos críticos | CI incluye tests unitarios e integración |
 | Android | AAB v1.0.0 publicado | Smoke móvil pasó en el último CI registrado |
-| Despliegue VPS | No confirmado | Último intento registrado falló por secrets de VPS ausentes |
+| Despliegue VPS | Descartado | Uso local con portátil (ver docs/USO_LOCAL_SIN_VPS.md) |
 
 Último CI remoto registrado: 5 de septiembre de 2026; pasó para `main`.
 La cobertura local se ejecutó el 28 de diciembre de 2026 con Node 22.
