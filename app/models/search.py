@@ -102,7 +102,7 @@ class SearchRequest(BaseModel):
         max_length=20,
         description="Providers a consultar (sin duplicados; se normalizan)",
     )
-    country: str = Field(default="ES", max_length=10)
+    country: str | None = Field(default=None, max_length=10)
     budget_min: float | None = Field(default=None, ge=0)
     budget_max: float | None = Field(default=None, ge=0)
     brand: str | None = Field(default=None, description="Marca del vehículo")

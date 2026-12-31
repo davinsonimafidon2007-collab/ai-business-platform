@@ -271,7 +271,7 @@ class TestModelStructure:
             assert request.max_results == 20
             assert "mobile_de" in request.providers
             assert "autoscout24" in request.providers
-            assert request.country == "ES"
+            assert request.country is None  # None = sin filtro de país
             assert request.budget_min is None
             assert request.budget_max is None
         finally:
@@ -287,7 +287,7 @@ class TestModelStructure:
         assert "mobile_de" not in request.providers
         assert request.providers[0] == "autoscout24"
         assert "autoscout24" in request.providers
-        assert request.country == "ES"
+        assert request.country is None  # None = sin filtro de país
 
     def test_search_request_custom_values(self) -> None:
         request = SearchRequest(

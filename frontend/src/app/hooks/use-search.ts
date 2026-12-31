@@ -79,6 +79,7 @@ export function formatFiltersForApi(filters: SearchFilters): SearchAPIRequest {
     max_price: filters.max_price || undefined,
     brand: filters.brand || undefined,
     model: filters.model || undefined,
+    country: filters.country || undefined,
     min_year: filters.min_year || undefined,
     max_year: filters.max_year || undefined,
     min_mileage: filters.min_mileage || undefined,

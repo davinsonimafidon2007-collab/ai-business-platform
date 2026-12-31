@@ -35,6 +35,7 @@ from app.config.import_costs import (
 )
 from app.services.profit_analyzer import (
     CostBreakdown,
+    DEFAULT_SALE_PRICE_MULTIPLIER,
     ProfitAnalysis,
     ProfitAnalyzer,
     ProfitRecommendation,
@@ -542,7 +543,7 @@ class TestCalculationValidation:
         """Si estimated_sale_price es 0, debe usar el multiplicador."""
         result = analyzer.analyze(cheap_vehicle, estimated_sale_price=0.0)
         assert result.estimated_sale_price > 0
-        assert result.estimated_sale_price == cheap_vehicle.price * 1.4
+        assert result.estimated_sale_price == cheap_vehicle.price * DEFAULT_SALE_PRICE_MULTIPLIER
 
 
 # =============================================================================
@@ -902,8 +903,8 @@ class TestNoExternalDependencies:
 
 def test_spain_profile_registered() -> None:
     p = get_profile("SPAIN")
-    assert p.transport_cost == 1200.0
-    assert p.registration_cost == 450.0
+    assert p.transport_cost == 900.0
+    assert p.registration_cost == 225.0
     assert 0 < p.tax_rate < 1
 
 
@@ -955,12 +956,12 @@ def test_analyze_with_spain_profile_determinism() -> None:
 def test_regression_spain_10k_breakdown_snapshot() -> None:
     """Perfil SPAIN, compra 10.000, venta estimada 14.000.
 
-    Cifras esperadas (fijadas del modelo actual):
-        fijos = 1200 + 450 + 90 + 280 + 200 = 2220
+    Cifras esperadas (costes fijos optimistas = 1500 €):
+        fijos = 900 + 225 + 90 + 140 + 145 = 1500
         variables = 1000 (IVA 10%) + 400 (comisión 4%) + 300 (reparación 3%) = 1700
-        total = 10000 + 2220 + 1700 = 13920
-        net_profit = 14000 - 13920 = 80
-        roi = 80 / 13920 * 100 ≈ 0.57
+        total = 10000 + 1500 + 1700 = 13200
+        net_profit = 14000 - 13200 = 800
+        roi = 800 / 13200 * 100 ≈ 6.06
     """
     analyzer = ProfitAnalyzer()
     a = analyzer.analyze(
@@ -968,24 +969,24 @@ def test_regression_spain_10k_breakdown_snapshot() -> None:
     )
     b = a.cost_breakdown
 
-    assert b.transport_cost == 1200.0
-    assert b.registration_cost == 450.0
+    assert b.transport_cost == 900.0
+    assert b.registration_cost == 225.0
     assert b.inspection_cost == 90.0
     assert b.taxes == pytest.approx(1000.0)
     assert b.commission_cost == pytest.approx(400.0)
     assert b.repair_estimate == pytest.approx(300.0)
-    # miscellaneous = base 200 + gestoría/paperwork 280 = 480
-    assert b.miscellaneous_cost == pytest.approx(480.0)
+    # miscellaneous = base 145 + gestoría/paperwork 140 = 285
+    assert b.miscellaneous_cost == pytest.approx(285.0)
 
-    assert b.total_fixed_costs == pytest.approx(2220.0)
+    assert b.total_fixed_costs == pytest.approx(1500.0)
     assert b.total_variable_costs == pytest.approx(1700.0)
-    assert b.total_cost == pytest.approx(13920.0)
+    assert b.total_cost == pytest.approx(13200.0)
 
-    assert a.total_cost == pytest.approx(13920.0)
-    assert a.net_profit == pytest.approx(80.0, abs=0.01)
+    assert a.total_cost == pytest.approx(13200.0)
+    assert a.net_profit == pytest.approx(800.0, abs=0.01)
     assert a.gross_profit == pytest.approx(4000.0)
-    assert a.roi_percentage == pytest.approx(80.0 / 13920.0 * 100.0, abs=0.01)
-    assert a.profit_margin_percentage == pytest.approx(80.0 / 14000.0 * 100.0, abs=0.01)
+    assert a.roi_percentage == pytest.approx(800.0 / 13200.0 * 100.0, abs=0.01)
+    assert a.profit_margin_percentage == pytest.approx(800.0 / 14000.0 * 100.0, abs=0.01)
 
     # El breakdown expone cada componente con nombre (no faltan campos).
     assert all(
@@ -1049,8 +1050,9 @@ def test_regression_warnings_default_and_high_cost() -> None:
     assert ProfitAnalyzer._COST_DISCLAIMER in normal.warnings
 
     # Vehículo barato: costes de importación > 50% del precio de compra
+    # (con fijos en 1500, un 5000 € ya no llega al 50%, así que usamos 4000 €)
     high = analyzer.analyze(
-        VehicleStub(price=5000.0), profile_name="SPAIN", estimated_sale_price=9000.0
+        VehicleStub(price=4000.0), profile_name="SPAIN", estimated_sale_price=9000.0
     )
     assert any("superan el 50%" in w for w in high.warnings)
 

@@ -52,11 +52,11 @@
       "risk_low_cost_ratio_threshold": 0.13
     },
     "SPAIN": {
-      "transport_cost": 1200.0,
-      "registration_cost": 450.0,
+      "transport_cost": 900.0,
+      "registration_cost": 225.0,
       "inspection_cost": 90.0,
-      "paperwork_cost": 280.0,
-      "miscellaneous_cost": 200.0,
+      "paperwork_cost": 140.0,
+      "miscellaneous_cost": 145.0,
       "tax_rate": 0.10,
       "commission_rate": 0.04,
       "repair_estimate_rate": 0.03,

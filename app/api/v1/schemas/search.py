@@ -74,6 +74,11 @@ class SearchAPIRequest(BaseModel):
     )
     brand: str | None = Field(default=None, description="Marca del vehículo")
     model: str | None = Field(default=None, description="Modelo del vehículo")
+    country: str | None = Field(
+        default=None,
+        max_length=50,
+        description="País de origen del vehículo (ej. Alemania, España). Si se indica, los proveedores y el filtrado se acotan a ese mercado.",
+    )
     min_year: int | None = Field(default=None, ge=1900, description="Año mínimo")
     max_year: int | None = Field(default=None, ge=1900, description="Año máximo")
     min_mileage: int | None = Field(default=None, ge=0, description="Km mínimos")
@@ -110,6 +115,7 @@ class SearchAPIRequest(BaseModel):
             budget_max=self.max_price,
             brand=self.brand,
             model=self.model,
+            country=self.country,
             min_year=self.min_year,
             max_year=self.max_year,
             min_mileage=self.min_mileage,

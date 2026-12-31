@@ -117,7 +117,7 @@ class ProviderHttpClient:
         ]
 
     def _default_headers(self) -> dict[str, str]:
-        return {
+        headers = {
             "Accept": (
                 "text/html,application/xhtml+xml,application/xml;q=0.9,"
                 "image/avif,image/webp,image/apng,*/*;q=0.8"
@@ -130,12 +130,23 @@ class ProviderHttpClient:
             "Upgrade-Insecure-Requests": "1",
             "Sec-Fetch-Dest": "document",
             "Sec-Fetch-Mode": "navigate",
-            "Sec-Fetch-Site": "none",
             "Sec-Fetch-User": "?1",
             "sec-ch-ua": '"Google Chrome";v="131", "Chromium";v="131", "Not_A Brand";v="24"',
             "sec-ch-ua-mobile": "?0",
             "sec-ch-ua-platform": '"Windows"',
         }
+        # Headers que un navegador real envía siempre al navegar dentro de un
+        # sitio. Sin ellos (p. ej. sin Referer/Origin) AutoScout24.de responde
+        # HTTP 403 anti-bot desde IPs de datacenter aunque el User-Agent sea
+        # de navegador (ver ANTI-BOT.NOTES en este módulo).
+        if self.base_url:
+            base = self.base_url.rstrip("/")
+            headers["Origin"] = base
+            headers["Referer"] = f"{base}/"
+            headers["Sec-Fetch-Site"] = "same-origin"
+        else:
+            headers["Sec-Fetch-Site"] = "none"
+        return headers
 
     def _get_random_user_agent(self) -> str:
         return random.choice(self.user_agents)

@@ -7,9 +7,12 @@ import {
   createCandidate,
   getCandidate,
   extractCandidateText,
+  extractFromImages,
   analyzeCandidate,
   getGlobalRanking,
   createSession,
+  updateUrl,
+  uploadImages,
   eur,
   pct,
 } from "@/app/services/manualCandidates";
@@ -40,7 +43,14 @@ const FIELDS = [
 export default function ManualCandidatesPage() {
   const [sessionId, setSessionId] = useState<string>("");
   const [candidateId, setCandidateId] = useState<string>("");
+  // URL del anuncio (ej. coches.net) que el usuario quiere comparar
+  const [candidateUrl, setCandidateUrl] = useState<string>("");
+  // Texto pegado del anuncio
   const [pasteText, setPasteText] = useState<string>("");
+  // Archivos de imagen seleccionados (capturas)
+  const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
+  // Previews de imágenes ya subidas
+  const [imagePreviews, setImagePreviews] = useState<{ id: string; url: string }[]>([]);
   const [extractedFields, setExtractedFields] = useState<
     Record<string, any> | null
   >(null);
@@ -68,6 +78,29 @@ export default function ManualCandidatesPage() {
       setExtractedFields(null);
       setExtractionStatus(null);
       setPasteText("");
+      setSelectedFiles([]);
+      setImagePreviews([]);
+      setCandidateUrl("");
+      queryClient.invalidateQueries({ queryKey: ["manual-candidates-ranking"] });
+    },
+  });
+
+  const updateUrlMut = useMutation({
+    mutationFn: () => updateUrl(candidateId, candidateUrl || null),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["manual-candidates-ranking"] });
+    },
+  });
+
+  const uploadImagesMut = useMutation({
+    mutationFn: () => uploadImages(candidateId, selectedFiles),
+    onSuccess: (data) => {
+      setSelectedFiles([]);
+      const previews = (data.candidate.images ?? []).map((img: any) => ({
+        id: img.id,
+        url: `/api/v1/manual-candidates/${candidateId}/images/${img.id}`,
+      }));
+      setImagePreviews(previews);
       queryClient.invalidateQueries({ queryKey: ["manual-candidates-ranking"] });
     },
   });
@@ -75,6 +108,15 @@ export default function ManualCandidatesPage() {
   const extractTextMut = useMutation({
     mutationFn: () =>
       extractCandidateText(candidateId, { text: pasteText }),
+    onSuccess: (data) => {
+      setExtractedFields(data.candidate.extracted);
+      setExtractionStatus(data.status);
+      queryClient.invalidateQueries({ queryKey: ["manual-candidates-ranking"] });
+    },
+  });
+
+  const extractImagesMut = useMutation({
+    mutationFn: () => extractFromImages(candidateId),
     onSuccess: (data) => {
       setExtractedFields(data.candidate.extracted);
       setExtractionStatus(data.status);
@@ -139,13 +181,30 @@ export default function ManualCandidatesPage() {
     createCandidateMut.mutate({
       session_id: sessionId,
       source: "web",
+      original_url: candidateUrl.trim() || undefined,
     });
+  };
+
+  const handleSaveUrl = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!candidateId) return;
+    updateUrlMut.mutate();
+  };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files ?? []);
+    setSelectedFiles(files);
   };
 
   const handlePasteExtract = (e: React.FormEvent) => {
     e.preventDefault();
     if (!candidateId || !pasteText.trim()) return;
     extractTextMut.mutate();
+  };
+
+  const handleExtractImages = () => {
+    if (!candidateId) return;
+    extractImagesMut.mutate();
   };
 
   const handleAnalyze = () => {
@@ -176,8 +235,10 @@ export default function ManualCandidatesPage() {
             Candidatos manuales
           </h1>
           <p className="text-secondary-500 dark:text-secondary-400 mb-4">
-            Crea candidatos a partir de anuncios que hayas encontrado (pega el
-            texto del anuncio) y analiza su rentabilidad de importación.
+            Crea candidatos a partir de anuncios que hayas encontrado (pega la
+            URL de coches.net o sube capturas de pantalla) y analiza su
+            rentabilidad de importación, comparándolos con los resultados
+            automáticos de coches.net en España.
           </p>
         </div>
         <div className="flex gap-2">
@@ -193,7 +254,7 @@ export default function ManualCandidatesPage() {
         </div>
       </div>
 
-      {/* Paso 1: Crear candidato */}
+      {/* Paso 1: Crear candidato + URL del anuncio */}
       <div className="rounded-lg border border-secondary-200 bg-secondary-50 p-4 dark:border-secondary-700 dark:bg-secondary-900/40 mb-6">
         <h2 className="text-lg font-bold text-secondary-900 dark:text-secondary-100 mb-3">
           1. Crear candidato
@@ -219,52 +280,176 @@ export default function ManualCandidatesPage() {
             </span>
           )}
         </form>
+
+        {candidateId && (
+          <div className="mt-4 rounded-lg border border-secondary-200 bg-white p-3 dark:border-secondary-700 dark:bg-secondary-800">
+            <form onSubmit={handleSaveUrl} className="flex flex-wrap gap-2 items-end">
+              <label className="text-xs font-medium text-secondary-600 dark:text-secondary-300">
+                URL del anuncio (coches.net, mobile.de, AutoScout24…)
+              </label>
+              <input
+                type="url"
+                placeholder="https://coches.net/…"
+                value={candidateUrl}
+                onChange={(e) => setCandidateUrl(e.target.value)}
+                className="flex-1 min-w-[200px] rounded-md border border-secondary-300 bg-white px-3 py-1.5 text-sm text-secondary-900 focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500 dark:border-secondary-600 dark:bg-secondary-900 dark:text-secondary-100"
+              />
+              <Button
+                type="submit"
+                variant="outline"
+                disabled={updateUrlMut.isPending || !candidateUrl.trim()}
+              >
+                {updateUrlMut.isPending ? "Guardando…" : "Guardar URL"}
+              </Button>
+              {candidateUrl.trim() && (
+                <a
+                  href={candidateUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-xs text-primary-600 dark:text-primary-400 underline underline-offset-4 hover:text-primary-500"
+                >
+                  Abrir anuncio
+                </a>
+              )}
+            </form>
+          </div>
+        )}
       </div>
 
       {!candidateId && (
         <div className="text-secondary-500 dark:text-secondary-400 text-sm mb-6">
-          Crea un candidato para empezar a pegar el texto de un anuncio.
+          Crea un candidato para empezar a pegar la URL o subir capturas del anuncio.
         </div>
       )}
 
       {candidateId && (
         <>
-          {/* Paso 2: Pegar texto del anuncio */}
+          {/* Paso 2: URL, capturas y texto del anuncio */}
           <div className="rounded-lg border border-secondary-200 bg-secondary-50 p-4 dark:border-secondary-700 dark:bg-secondary-900/40 mb-6">
             <h2 className="text-lg font-bold text-secondary-900 dark:text-secondary-100 mb-3">
-              2. Pegar texto del anuncio
+              2. Añadir capturas y texto del anuncio
             </h2>
             <p className="text-secondary-500 dark:text-secondary-400 text-sm mb-3">
-              Copia la descripción de un anuncio (mobile.de, AutoScout24, etc.)
-              y pégala aquí. El sistema extraerá marca, modelo, precio, año,
-              kilómetros y más campos automáticamente.
+              Sube capturas de pantalla del anuncio para extraer los campos
+              automáticamente (marca, modelo, precio, año, km…), o pega la
+              descripción de texto. También puedes pegar la URL del anuncio de
+              coches.net en el paso 1 para tenerla como referencia.
             </p>
-            <form onSubmit={handlePasteExtract} className="flex flex-col gap-3">
-              <textarea
-                id="paste-text"
-                rows={6}
-                value={pasteText}
-                onChange={(e) => setPasteText(e.target.value)}
-                placeholder="Pega aquí el texto del anuncio de coche…"
-                className="w-full rounded-md border border-secondary-300 bg-white px-3 py-1.5 text-sm text-secondary-900 focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500 dark:border-secondary-600 dark:bg-secondary-900 dark:text-secondary-100"
-              />
-              <Button
-                type="submit"
-                variant="primary"
-                disabled={
-                  extractTextMut.isPending ||
-                  !pasteText.trim() ||
-                  extractTextMut.isPending
-                }
-              >
-                {extractTextMut.isPending ? "Extrayendo…" : "Extraer campos del texto"}
-              </Button>
-              {extractTextMut.isError && (
-                <p className="text-sm text-red-600 dark:text-red-400">
-                  Error al extraer campos del texto.
+
+            {/* Subida de imágenes */}
+            <div className="mb-4">
+              <label className="text-xs font-medium text-secondary-600 dark:text-secondary-300 block mb-2">
+                Capturas de pantalla del anuncio
+              </label>
+              <div className="flex gap-2 items-start">
+                <input
+                  id="image-upload"
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  onChange={handleFileChange}
+                  className="sr-only"
+                />
+                <Button
+                  variant="outline"
+                  onClick={() =>
+                    document.getElementById("image-upload")?.click()
+                  }
+                  disabled={uploadImagesMut.isPending || selectedFiles.length === 0}
+                >
+                  {selectedFiles.length > 0
+                    ? `${selectedFiles.length} captura(s) seleccionada(s)`
+                    : "Seleccionar capturas"}
+                </Button>
+                <Button
+                  variant="primary"
+                  onClick={() => uploadImagesMut.mutate()}
+                  disabled={
+                    uploadImagesMut.isPending ||
+                    selectedFiles.length === 0 ||
+                    !candidateId
+                  }
+                >
+                  {uploadImagesMut.isPending ? "Subiendo…" : "Subir capturas"}
+                </Button>
+              </div>
+              {uploadImagesMut.isError && (
+                <p className="mt-2 text-sm text-red-600 dark:text-red-400">
+                  Error al subir las capturas.
                 </p>
               )}
-            </form>
+            </div>
+
+            {/* Galería de imágenes subidas */}
+            {imagePreviews.length > 0 && (
+              <div className="mb-4">
+                <div className="flex justify-between items-start mb-2">
+                  <span className="text-xs font-medium text-secondary-600 dark:text-secondary-300">
+                    Capturas subidas
+                  </span>
+                  <span className="text-xs text-secondary-400 dark:text-secondary-500">
+                    {imagePreviews.length}
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
+                  {imagePreviews.map((img) => (
+                    <div key={img.id} className="aspect-square rounded overflow-hidden border border-secondary-200 dark:border-secondary-700 bg-secondary-100 dark:bg-secondary-800/40">
+                      <img
+                        src={img.url}
+                        alt="Captura del anuncio"
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="mt-4 border-t border-secondary-200 dark:border-secondary-700 pt-4">
+              <p className="text-secondary-500 dark:text-secondary-400 text-sm mb-3">
+                O pega la descripción de texto del anuncio (mobile.de,
+                AutoScout24, coches.net…):
+              </p>
+              <form onSubmit={handlePasteExtract} className="flex flex-col gap-3">
+                <textarea
+                  id="paste-text"
+                  rows={6}
+                  value={pasteText}
+                  onChange={(e) => setPasteText(e.target.value)}
+                  placeholder="Pega aquí el texto del anuncio de coche…"
+                  className="w-full rounded-md border border-secondary-300 bg-white px-3 py-1.5 text-sm text-secondary-900 focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500 dark:border-secondary-600 dark:bg-secondary-900 dark:text-secondary-100"
+                />
+                <div className="flex gap-2">
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    disabled={
+                      extractTextMut.isPending ||
+                      !pasteText.trim() ||
+                      extractTextMut.isPending
+                    }
+                  >
+                    {extractTextMut.isPending ? "Extrayendo…" : "Extraer campos del texto"}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={handleExtractImages}
+                    disabled={
+                      extractImagesMut.isPending || imagePreviews.length === 0
+                    }
+                  >
+                    {extractImagesMut.isPending
+                      ? "Extrayendo…"
+                      : "Extraer de las capturas (visión)"}
+                  </Button>
+                </div>
+                {extractTextMut.isError && (
+                  <p className="text-sm text-red-600 dark:text-red-400">
+                    Error al extraer campos del texto.
+                  </p>
+                )}
+              </form>
+            </div>
           </div>
 
           {/* Paso 3: Campos extraídos */}
@@ -350,7 +535,7 @@ export default function ManualCandidatesPage() {
           {/* Paso 5: Ranking global */}
           <div className="rounded-lg border border-secondary-200 bg-secondary-50 p-4 dark:border-secondary-700 dark:bg-secondary-900/40">
             <h2 className="text-lg font-bold text-secondary-900 dark:text-secondary-100 mb-3">
-              5. Ranking global (manual vs automático)
+              5. Ranking global (manual vs coches.net España)
             </h2>
             {rankingLoading ? (
               <p className="text-secondary-500 dark:text-secondary-400">Cargando…</p>
@@ -383,7 +568,11 @@ export default function ManualCandidatesPage() {
                     {(ranking?.results ?? []).map((c: any) => (
                       <tr
                         key={c.id}
-                        className="border-b border-secondary-200 dark:border-secondary-700/40"
+                        className={`border-b border-secondary-200 dark:border-secondary-700/40 ${
+                          c.id === candidateId
+                            ? "bg-primary-50 dark:bg-primary-900/20"
+                            : ""
+                        }`}
                       >
                         <td className="px-3 py-2 text-secondary-600 dark:text-secondary-300">
                           {c.origin === "manual" ? "Manual" : "Automático"}
@@ -419,7 +608,25 @@ export default function ManualCandidatesPage() {
                     ))}
                   </tbody>
                 </table>
-              {(ranking?.total ? <p className="mt-2 text-xs text-secondary-500 dark:text-secondary-400">{ranking.total} candidato(s) en el ranking</p> : null)}
+                {(ranking?.total ? (
+                  <p className="mt-2 text-xs text-secondary-500 dark:text-secondary-400">
+                    {ranking.total} candidato(s) en el ranking
+                  </p>
+                ) : null)}
+                {candidateItem && candidateItem.best_automatic_compatible && (
+                  <div className="mt-3 rounded-lg border border-primary-200 bg-primary-50 p-3 dark:border-primary-800 dark:bg-primary-900/20">
+                    <p className="text-xs font-medium text-primary-700 dark:text-primary-300 mb-1">
+                      Comparación con coches.net España (mejor automático compatible):
+                    </p>
+                    <p className="text-sm text-secondary-900 dark:text-secondary-100">
+                      {candidateItem.brand} {candidateItem.model} — precio
+                      {eur(candidateItem.price)}{" "}
+                      {candidateItem.comparison_to_best_automatic_compatible
+                        ? ` — ${candidateItem.comparison_to_best_automatic_compatible}`
+                        : ""}
+                    </p>
+                  </div>
+                )}
               </div>
             )}
           </div>

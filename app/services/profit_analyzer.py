@@ -48,8 +48,14 @@ _CURRENCY_ALIASES_EUR: Final[frozenset[str]] = frozenset({"EUR", "€", "EURO"})
 HIGH_IMPORT_COST_RATIO: Final[float] = 0.5
 """Aviso si los costes de importación superan este ratio sobre la compra."""
 
-DEFAULT_SALE_PRICE_MULTIPLIER: Final[float] = 1.4
-"""Multiplicador legacy compra→venta cuando no hay precio de mercado."""
+DEFAULT_SALE_PRICE_MULTIPLIER: Final[float] = 1.5
+"""Multiplicador compra→venta cuando no hay precio de mercado real.
+
+ADVERTENCIA: este multiplicador es una estimación temporal. Para una
+comparación válida se debe pasar siempre ``estimated_sale_price`` con el
+precio real del coche más parecido y más barato en coches.net España
+(mismo modelo, año y kilometraje similares), no un multiplicador inventado.
+"""
 
 
 def round2(value: float) -> float:
@@ -393,7 +399,7 @@ class ProfitAnalyzer:
         profile_name: str = "DEFAULT",
         *,
         estimated_sale_price: float | None = None,
-        sale_price_multiplier: float = 1.4,
+        sale_price_multiplier: float = DEFAULT_SALE_PRICE_MULTIPLIER,
         seller_type: str | None = None,
         **extra_costs: float,
     ) -> ProfitAnalysis:

@@ -68,6 +68,11 @@ export type GlobalRankingItem = {
   roi: number | null;
   confidence: number | null;
   extraction_status: string;
+  // Campos que el backend añade a cada ítem del ranking (comparación manual ↔ automático)
+  best_automatic_compatible?: GlobalRankingItem | null;
+  comparison_criteria_applied?: string[];
+  comparison_scope?: string;
+  comparison_to_best_automatic_compatible?: string | null;
 };
 
 export async function createCandidate(
@@ -104,6 +109,55 @@ export async function analyzeCandidate(
     `/manual-candidates/${candidateId}/analyze`,
     {}
   );
+  return data;
+}
+
+export async function updateUrl(
+  candidateId: string,
+  originalUrl: string | null
+): Promise<ManualCandidate> {
+  const { data } = await api.patch<ManualCandidate>(
+    `/manual-candidates/${candidateId}/url`,
+    { original_url: originalUrl }
+  );
+  return data;
+}
+
+export async function uploadImages(
+  candidateId: string,
+  files: File[]
+): Promise<{
+  candidate: ManualCandidate;
+  added: string[];
+  duplicates: string[];
+}> {
+  const formData = new FormData();
+  for (const file of files) {
+    formData.append("files", file);
+  }
+  const { data } = await api.post<{
+    candidate: ManualCandidate;
+    added: string[];
+    duplicates: string[];
+    extraction: string;
+  }>(`/manual-candidates/${candidateId}/images`, formData, {
+    headers: { "Content-Type": "multipart/form-data" },
+  });
+  return data;
+}
+
+export async function extractFromImages(
+  candidateId: string
+): Promise<{
+  candidate: ManualCandidate;
+  provider: string;
+  status: string;
+}> {
+  const { data } = await api.post<{
+    candidate: ManualCandidate;
+    provider: string;
+    status: string;
+  }>(`/manual-candidates/${candidateId}/extract`, {});
   return data;
 }
 

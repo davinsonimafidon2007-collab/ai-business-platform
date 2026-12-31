@@ -281,11 +281,12 @@ FRANCE_PROFILE: Final[ImportCostProfile] = ImportCostProfile(
 
 SPAIN_PROFILE: Final[ImportCostProfile] = ImportCostProfile(
     # Destino España, origen habitual Alemania (carretera ~1500–2500 km)
-    transport_cost=1200.0,       # transporte puerta a puerta DE→ES
-    registration_cost=450.0,     # matriculación + tasas DGT (aprox.)
+    # Costes fijos totales = 1500 € (optimista, per usuario)
+    transport_cost=900.0,        # transporte puerta a puerta DE→ES
+    registration_cost=225.0,     # matriculación + tasas DGT (-50% familia numerosa)
     inspection_cost=90.0,        # ITV / inspección
-    paperwork_cost=280.0,        # gestoría + transferencia
-    miscellaneous_cost=200.0,    # seguro tránsito, imprevistos
+    paperwork_cost=140.0,        # gestoría + transferencia (-50% familia numerosa)
+    miscellaneous_cost=145.0,    # seguro tránsito (seguro 1 día ~60€) + imprevistos
     # IVA/impuestos simplificados (particular/VO): ~10 % efectivo sobre compra
     # (empresa + IVA 21 % pleno requerirá perfil distinto en B.2)
     tax_rate=0.10,

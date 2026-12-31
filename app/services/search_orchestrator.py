@@ -158,11 +158,25 @@ class SearchOrchestrator:
             5. Ordena por ``request.sort_by``/``sort_order`` y pagina con
                ``offset``/``max_results``.
 
+        Cuando ``total_budget`` está establecido (SEARCH.ORCH.2):
+            - Se amplía ``max_results`` internamente (x4, tope 300) para no
+              conformarse con 30 resultados.
+            - Se lanzan pasadas adicionales relajando progresivamente los
+              filtros (sin tope de compra, luego sin filtro de país) hasta
+              encontrar vehículos que puedan ser rentables tras los costes
+              de importación (IEDMT, impuestos, comisión, transporte, etc.).
+            - Al final se devuelven los mejores candidatos ordenados por
+              ``risk_adjusted_profit`` descendente, para que el usuario vea
+              primero los que más beneficio dan. No se devuelve una lista
+              vacía solo porque el sistema etiquetó todo como REJECT: se
+              muestran los mejores disponibles y el usuario decide.
+
         Args:
             request: Parámetros de la búsqueda.
 
         Returns:
-            Lista de SearchResult ordenada y paginada.
+            Lista de SearchResult ordenada por rentabilidad descendente y
+            paginada.
         """
         # SEARCH.DIAG.1: se acumulan los fallos en vez de tragarlos, para que
         # la capa superior pueda distinguir "no hay coches" de "el provider
@@ -173,7 +187,8 @@ class SearchOrchestrator:
         if not request.providers:
             return []
 
-        if request.total_budget is not None:
+        budget_search = request.total_budget is not None
+        if budget_search:
             plan = build_budget_plan(
                 request.total_budget,
                 profile_name=request.cost_profile,
@@ -186,8 +201,55 @@ class SearchOrchestrator:
                     plan.max_purchase_price,
                 ),
                 "sort_by": "risk_adjusted_profit",
+                # SEARCH.ORCH.2: con presupuesto, traer muchos más candidatos
+                # para no quedarse solo con 30 rechazados.
+                "max_results": min(request.max_results * 4, 200),
             })
 
+        # Pasada 1: con los filtros originales (incluye budget_max si hay
+        # total_budget).
+        results = await self._search_pass(request)
+
+        # Si es búsqueda por presupuesto y todo salió REJECT/POOR, lanzar
+        # pasadas adicionales relajando progresivamente los filtros.
+        if budget_search and not self._any_non_reject(results):
+            # Pasada 2: quitar el tope de precio de compra para aceptar
+            # vehículos más baratos que, tras costes de importación, puedan
+            # ser rentables.
+            request_relaxed = request.model_copy(update={"budget_max": None})
+            results_relaxed = await self._search_pass(request_relaxed)
+            results = self._merge_budget_results(results, results_relaxed)
+
+        if budget_search and not self._any_non_reject(results):
+            # Pasada 3: quitar también el filtro de país para ampliar el
+            # abanico a más mercados de origen.
+            request_wide = request_relaxed.model_copy(update={"country": None})
+            results_wide = await self._search_pass(request_wide)
+            results = self._merge_budget_results(results, results_wide)
+
+        # Cuando hay presupuesto, devolver los mejores candidatos ordenados
+        # por risk_adjusted_profit descendente. Ya vienen ordenados de
+        # _search_pass (sort_by = risk_adjusted_profit), así que aquí solo
+        # paginamos. No se devuelve lista vacía por que todo sea REJECT: el
+        # usuario ve las mejores opciones disponibles y decide.
+        if budget_search:
+            results = sorted(
+                results,
+                key=lambda r: getattr(r, "risk_adjusted_profit", 0.0) or 0.0,
+                reverse=True,
+            )
+
+        # Paginación final sobre la lista ya ordenada por rentabilidad.
+        if request.max_results > 0:
+            results = results[request.offset : request.offset + request.max_results]
+        elif request.offset > 0:
+            results = results[request.offset :]
+        return results
+
+    async def _search_pass(self, request: SearchRequest) -> list[SearchResult]:
+        """Una pasada completa de búsqueda: resolver, fetch, filtrar, analizar,
+        dedup y ordenar. Devuelve resultados ordenados (sin paginar).
+        """
         # --- Fase 1: resolver providers ---
         resolved: list[tuple[str, Any]] = []
         for provider_name in request.providers:
@@ -279,17 +341,85 @@ class SearchOrchestrator:
         # la noción de cuántos resultados hay.
         self._last_total_matches = len(final_deduped)
 
-        # --- Fase 5: ordenar primero y paginar después ---
+        # --- Fase 5: ordenar (sin paginar aquí; se pagina en search()) ---
         ordered = self.sort(
             final_deduped,
             by=request.sort_by,
             reverse=request.sort_order != "asc",
         )
-        if request.max_results > 0:
-            ordered = ordered[request.offset : request.offset + request.max_results]
-        elif request.offset > 0:
-            ordered = ordered[request.offset :]
         return ordered
+
+    @staticmethod
+    def _any_non_reject(results: list[SearchResult]) -> bool:
+        """True si al menos un resultado no es REJECT (por recomendación o
+        nivel de oportunidad)."""
+        for r in results:
+            opp = r.opportunity
+            if opp is None:
+                continue
+            rec = getattr(opp, "recommendation", None)
+            rec_value = rec.value if hasattr(rec, "value") else str(rec or "")
+            if rec_value.upper() != "REJECT":
+                return True
+            level = getattr(opp, "opportunity_level", None)
+            level_value = level.value if hasattr(level, "value") else str(level or "")
+            if level_value.upper() not in ("REJECT", "POOR"):
+                return True
+        return False
+
+    @staticmethod
+    def _is_reject(r: SearchResult) -> bool:
+        """True si el resultado es REJECT (por recomendación o nivel de
+        oportunidad POOR/REJECT)."""
+        opp = r.opportunity
+        if opp is None:
+            return True
+        rec = getattr(opp, "recommendation", None)
+        rec_value = rec.value if hasattr(rec, "value") else str(rec or "")
+        if rec_value.upper() == "REJECT":
+            return True
+        level = getattr(opp, "opportunity_level", None)
+        level_value = level.value if hasattr(level, "value") else str(level or "")
+        return level_value.upper() in ("REJECT", "POOR")
+
+    @staticmethod
+    def _merge_budget_results(
+        primary: list[SearchResult], secondary: list[SearchResult]
+    ) -> list[SearchResult]:
+        """Combina dos pasadas de búsqueda por presupuesto.
+
+        Prioriza: no-REJECT de la primera pasada → no-REJECT de la segunda →
+        rechazados de la primera. Elimina duplicados de la segunda que ya
+        aparezcan en la primera.
+        """
+        seen_keys: set[tuple[str, str]] = set()
+        for r in primary:
+            vehicle = r.vehicle
+            key = (
+                getattr(vehicle, "source", None) or "",
+                getattr(vehicle, "external_id", None)
+                or getattr(vehicle, "url", None)
+                or "",
+            )
+            if key[1]:
+                seen_keys.add(key)
+
+        non_reject_primary = [r for r in primary if not SearchOrchestrator._is_reject(r)]
+        non_reject_secondary = [
+            r
+            for r in secondary
+            if not SearchOrchestrator._is_reject(r)
+            and (
+                getattr(r.vehicle, "source", None) or "",
+                getattr(r.vehicle, "external_id", None)
+                or getattr(r.vehicle, "url", None)
+                or "",
+            )
+            not in seen_keys
+        ]
+        reject_primary = [r for r in primary if SearchOrchestrator._is_reject(r)]
+
+        return non_reject_primary + non_reject_secondary + reject_primary
 
     async def _fetch_provider(
         self,
@@ -702,6 +832,20 @@ class SearchOrchestrator:
             return False
         if request.transmission is not None and (dto.transmission is None or dto.transmission.lower() != request.transmission.lower()):
             return False
+
+        # País de origen del vehículo: se compara contra la ubicación del DTO
+        # (ej. "Múnich, Alemania" o "Madrid, España"). Comparación case-insensitive
+        # y substring, porque los proveedores devuelven la localidad completa.
+        # También se aceptan códigos ISO de dos letras (ES, DE) que algunos
+        # proveedores usan en la ubicación en vez del nombre completo.
+        if request.country is not None:
+            location = getattr(dto, "location", None) or ""
+            location_l = location.lower()
+            country_l = request.country.lower()
+            iso_map = {"españa": "es", "espana": "es", "alemania": "de", "germany": "de"}
+            iso = iso_map.get(country_l)
+            if country_l not in location_l and (iso is None or iso not in location_l):
+                return False
 
         return True
 

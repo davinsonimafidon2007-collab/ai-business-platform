@@ -43,6 +43,12 @@ const SORT_OPTIONS = [
   { value: "profit", label: "Beneficio" },
 ];
 
+const COUNTRIES = [
+  { value: "", label: "Todos los países" },
+  { value: "Alemania", label: "Alemania" },
+  { value: "España", label: "España" },
+];
+
 export function SearchFilters({ onSearch, onBackgroundSearch, isLoading, initialQuery }: SearchFiltersProps) {
   const [filters, setFilters] = useState<SearchFiltersType>({
     query: initialQuery || "",
@@ -63,6 +69,8 @@ export function SearchFilters({ onSearch, onBackgroundSearch, isLoading, initial
     reserve_amount: undefined,
     reserve_percentage: 15,
     cost_profile: "SPAIN",
+    country: "",
+    hide_rejected: false,
   });
   const [showAdvanced, setShowAdvanced] = useState(false);
 
@@ -95,6 +103,8 @@ export function SearchFilters({ onSearch, onBackgroundSearch, isLoading, initial
       reserve_amount: undefined,
       reserve_percentage: 15,
       cost_profile: "SPAIN",
+      country: "",
+      hide_rejected: false,
     });
   };
 
@@ -119,6 +129,17 @@ export function SearchFilters({ onSearch, onBackgroundSearch, isLoading, initial
             className="mt-1 block w-full rounded-lg border border-secondary-300 bg-white px-3 py-2.5 text-sm text-secondary-900 placeholder-secondary-400 focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500 dark:border-secondary-600 dark:bg-secondary-700 dark:text-secondary-100 dark:placeholder-secondary-500"
           />
         </div>
+        <div className="w-full sm:w-48">
+          <label htmlFor="filter-brand-main" className="block text-sm font-medium text-secondary-700 dark:text-secondary-300">Marca</label>
+          <input
+            id="filter-brand-main"
+            type="text"
+            value={filters.brand || ""}
+            onChange={(e) => update("brand", e.target.value)}
+            placeholder="Ej: Audi, BMW, Mercedes"
+            className="mt-1 block w-full rounded-lg border border-secondary-300 bg-white px-3 py-2.5 text-sm text-secondary-900 placeholder-secondary-400 focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500 dark:border-secondary-600 dark:bg-secondary-700 dark:text-secondary-100 dark:placeholder-secondary-500"
+          />
+        </div>
         <div className="w-full sm:w-44">
           <label
             htmlFor="total-budget"
@@ -139,9 +160,18 @@ export function SearchFilters({ onSearch, onBackgroundSearch, isLoading, initial
             className="mt-1 block w-full rounded-lg border border-secondary-300 bg-white px-3 py-2.5 text-sm text-secondary-900 placeholder-secondary-400 focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500 dark:border-secondary-600 dark:bg-secondary-700 dark:text-secondary-100 dark:placeholder-secondary-500"
           />
         </div>
-        <div className="w-full sm:w-36">
-          <label htmlFor="reserve-percentage" className="block text-sm font-medium text-secondary-700 dark:text-secondary-300">Reserva (%)</label>
-          <input id="reserve-percentage" type="number" min={0} max={100} value={filters.reserve_percentage ?? 15} onChange={(e) => update("reserve_percentage", e.target.value ? Number(e.target.value) : 0)} className="mt-1 block w-full rounded-lg border border-secondary-300 px-3 py-2.5 text-sm" />
+        <div className="w-full sm:w-40">
+          <label htmlFor="filter-country" className="block text-sm font-medium text-secondary-700 dark:text-secondary-300">País</label>
+          <select
+            id="filter-country"
+            value={filters.country || ""}
+            onChange={(e) => update("country", e.target.value)}
+            className="mt-1 block w-full rounded-lg border border-secondary-300 bg-white px-3 py-2.5 text-sm dark:border-secondary-600 dark:bg-secondary-700 dark:text-secondary-100"
+          >
+            {COUNTRIES.map((c) => (
+              <option key={c.value} value={c.value}>{c.label}</option>
+            ))}
+          </select>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button type="submit" disabled={isLoading} aria-label="Buscar vehículos" className="whitespace-nowrap">
@@ -166,6 +196,21 @@ export function SearchFilters({ onSearch, onBackgroundSearch, isLoading, initial
             {showAdvanced ? "Ocultar filtros" : "Más filtros"}
           </Button>
         </div>
+      </div>
+
+      <div className="flex items-center justify-between pt-2 border-t border-secondary-100 dark:border-secondary-700">
+        <label className="flex items-center gap-2 cursor-pointer text-sm font-medium text-secondary-700 dark:text-secondary-300">
+          <input
+            type="checkbox"
+            checked={filters.hide_rejected === true}
+            onChange={(e) =>
+              setFilters((prev) => ({ ...prev, hide_rejected: e.target.checked }))
+            }
+            className="rounded border-secondary-300 text-primary-600 focus:ring-primary-500 dark:border-secondary-600 dark:bg-secondary-700 dark:focus:ring-primary-500"
+            aria-label="Solo mostrar vehículos que valen la pena (ocultar rechazados)"
+          />
+          Solo mostrar vehículos que valen la pena (ocultar rechazados)
+        </label>
       </div>
 
       {showAdvanced && (

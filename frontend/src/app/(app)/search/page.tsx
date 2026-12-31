@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useState, useEffect, useRef, useCallback } from "react";
+import { Suspense, useState, useEffect, useRef, useCallback, useMemo } from "react";
 import Link from "next/link";
 import { useMutation } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
@@ -120,6 +120,36 @@ function SearchPageInner() {
     lastLaunchedQueryRef.current = searchParams.get("query") || "";
   }, [searchParams]);
 
+  const searchData = searchMutation.data;
+
+  // Filtrar resultados por país y ocultar rechazados según los filtros activos
+  const filteredResults = useMemo(() => {
+    if (!searchMutation.isSuccess || !searchData || !lastFilters) {
+      return [];
+    }
+
+    let results = searchData.results;
+
+    // Filtro por país (se busca en el campo location, ej. "Múnich, Alemania")
+    if (lastFilters.country) {
+      results = results.filter(
+        (v) => v.location && v.location.toLowerCase().includes(lastFilters.country!.toLowerCase())
+      );
+    }
+
+    // Ocultar rechazados: solo mostrar los que valen la pena
+    if (lastFilters.hide_rejected === true) {
+      results = results.filter(
+        (v) =>
+          v.opportunity?.recommendation !== "REJECT" &&
+          v.opportunity?.opportunity_level !== "REJECT" &&
+          (v.vehicle_score?.score ?? 0) >= 40
+      );
+    }
+
+    return results;
+  }, [searchMutation.isSuccess, searchData, lastFilters]);
+
   return (
     <div className="space-y-6">
       <div>
@@ -203,29 +233,32 @@ function SearchPageInner() {
       })()}
 
       {/* Empty State */}
-      {searchMutation.isSuccess && searchMutation.data.results.length === 0 && (
+      {searchMutation.isSuccess && filteredResults.length === 0 && (
         <EmptyState
-          title="No se encontraron vehículos"
-          message="Prueba a ajustar los filtros de búsqueda (marca, modelo o rango de precio) para ver más resultados."
+          title="No se encontraron vehículos rentables"
+          message={
+            lastFilters?.total_budget
+              ? `Con un presupuesto de ${lastFilters.total_budget.toLocaleString()} EUR y los costes de importación (impuestos, IEDMT, comisión, transporte…), ningún candidato superó el umbral de rentabilidad. Prueba a subir el presupuesto o relajar la marca/país.`
+              : "Prueba a ajustar los filtros de búsqueda (marca, país, modelo o rango de precio) para ver más resultados."
+          }
         />
       )}
 
       {/* Success State with Summary */}
-      {searchMutation.isSuccess && searchMutation.data.results.length > 0 && (
+      {searchMutation.isSuccess && filteredResults.length > 0 && (
         <>
           {/* Summary Cards */}
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
-            <SummaryCard label="Total" value={searchMutation.data.summary.total_results} />
-            <SummaryCard label="Excelentes" value={searchMutation.data.summary.excellent} color="text-green-600" />
-            <SummaryCard label="Buenas" value={searchMutation.data.summary.good} color="text-blue-600" />
-            <SummaryCard label="Medias" value={searchMutation.data.summary.average} color="text-yellow-600" />
-            <SummaryCard label="Bajas" value={searchMutation.data.summary.poor} color="text-orange-600" />
-            <SummaryCard label="Rechazados" value={searchMutation.data.summary.rejected} color="text-red-600" />
+            <SummaryCard label="Total" value={filteredResults.length} />
+            <SummaryCard label="Excelentes" value={filteredResults.filter((v) => v.opportunity?.opportunity_level === "EXCELLENT").length} color="text-green-600" />
+            <SummaryCard label="Buenas" value={filteredResults.filter((v) => v.opportunity?.opportunity_level === "GOOD").length} color="text-blue-600" />
+            <SummaryCard label="Medias" value={filteredResults.filter((v) => v.opportunity?.opportunity_level === "AVERAGE").length} color="text-yellow-600" />
+            <SummaryCard label="Bajas" value={filteredResults.filter((v) => v.opportunity?.opportunity_level === "POOR").length} color="text-orange-600" />
           </div>
 
           {/* Results Table */}
           <VehicleTable
-            vehicles={searchMutation.data.results}
+            vehicles={filteredResults}
             onSelectVehicle={setSelectedVehicle}
           />
         </>

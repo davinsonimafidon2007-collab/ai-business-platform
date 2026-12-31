@@ -258,6 +258,7 @@ export interface SearchAPIRequest {
   max_price?: number | null;
   brand?: string;
   model?: string;
+  country?: string | null;
   min_year?: number;
   max_year?: number;
   max_age_years?: number;
@@ -298,6 +299,10 @@ export interface SearchFilters {
   reserve_amount?: number;
   reserve_percentage?: number;
   cost_profile?: string;
+  /** Filtrar por país de origen (ej. "Alemania", "España", "" = todos). */
+  country?: string;
+  /** Si true, oculta vehículos rechazados (solo muestra los que valen la pena). */
+  hide_rejected?: boolean;
 }
 
 // =============================================================================

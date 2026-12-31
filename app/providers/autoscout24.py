@@ -102,9 +102,15 @@ class AutoScout24Provider(VehicleProvider):
         if brand:
             path += f"/{quote(brand.lower().replace(' ', '-'))}"
 
+        # País de destino/origen para AutoScout24: cy=D (Alemania), cy=E (España).
+        # Si no se especifica, se usa Alemania (por defecto histórico del provider).
+        country = (kwargs.get("country") or "").strip()
+        cy_map = {"alemania": "D", "germany": "D", "de": "D", "españa": "E", "espana": "E", "spain": "E", "es": "E"}
+        cy = cy_map.get(country.lower(), "D")
+
         params: dict[str, str] = {
             "atype": "C",
-            "cy": "D",
+            "cy": cy,
             "desc": "0",
             "sort": "standard",
             "source": "listpage_search-mask",
