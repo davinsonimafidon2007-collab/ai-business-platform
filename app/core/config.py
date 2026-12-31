@@ -144,6 +144,29 @@ class Settings(BaseSettings):
         return self
 
     @model_validator(mode="after")
+    def es_data_mode_not_fixture_in_production(self) -> "Settings":
+        """P001: producción nunca puede correr sobre comparables simulados.
+
+        Con ``ENVIRONMENT=production`` y ``ES_DATA_MODE=fixture`` la app se niega
+        a arrancar, porque los comparables (y por tanto el precio de reventa
+        estimado) serían inventados y podrían usarse para decidir una compra
+        con dinero real. En producción debe elegirse explícitamente
+        ``ES_DATA_MODE=live``.
+        """
+        if (
+            self.environment == "production"
+            and self.es_data_mode == "fixture"
+        ):
+            raise ValueError(
+                "ES_DATA_MODE=fixture no está permitido con ENVIRONMENT=production: "
+                "los comparables simulados no son aptos para decisiones de compra "
+                "reales. Usa ES_DATA_MODE=live (o, solo si aceptas el riesgo en "
+                "un entorno cerrado, establece ES_DATA_MODE=fixture con "
+                "ENVIRONMENT!=production)."
+            )
+        return self
+
+    @model_validator(mode="after")
     def validate_cors_for_env(self) -> "Settings":
         """Enforce strict CORS defaults for production (SEC-001).
 
