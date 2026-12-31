@@ -34,6 +34,9 @@ class VehicleDetailResponse(BaseModel):
     vin: str | None = Field(None, description="Número de bastidor (VIN)")
     description: str | None = Field(None, description="Descripción")
     images: list[str] = Field(default_factory=list, description="URLs de imágenes")
+    # equipment es list[str] porque representa el equipamiento recibido del
+    # proveedor (detalle de anuncio). El vehículo guardado en DB
+    # (VehicleRead, app/schemas/vehicle.py) usa str | None (columna Text/CSV).
     equipment: list[str] = Field(default_factory=list, description="Equipamiento")
 
 

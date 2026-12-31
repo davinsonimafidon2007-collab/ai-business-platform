@@ -30,6 +30,10 @@ class VehicleBase(BaseModel):
     vin: str | None = Field(default=None, max_length=50)
     description: str | None = None
     images: list[str] | None = None
+    # equipment es str | None porque representa el equipamiento almacenado en
+    # la base de datos (columna Text/CSV). El detalle de proveedor
+    # (VehicleDetailResponse, app/api/v1/schemas/vehicle.py) usa list[str]
+    # porque recibe el equipamiento como lista del proveedor.
     equipment: str | None = None
 
 class VehicleCreate(VehicleBase):
