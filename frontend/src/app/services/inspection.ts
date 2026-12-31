@@ -1,5 +1,4 @@
 import { api } from './api/client';
-import { getApiBaseUrl } from '../config/api-url';
 import type {
   InspectionSession,
   InspectionSessionDetail,
@@ -11,8 +10,6 @@ import type {
   InspectionPhoto,
   VisionAnalysis,
 } from '../types/inspection';
-
-const API_BASE_URL = getApiBaseUrl();
 
 export const inspectionService = {
   async createSession(data: CreateSessionRequest): Promise<InspectionSession> {
@@ -54,26 +51,12 @@ export const inspectionService = {
     const formData = new FormData();
     formData.append('file', file);
 
-    const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') : null;
-    const headers: Record<string, string> = {};
-    if (token) {
-      headers['Authorization'] = `Bearer ${token}`;
-    }
-
-    const response = await fetch(
-      `${API_BASE_URL}/api/v1/inspections/${sessionId}/photos/upload?observation_id=${observationId}`,
-      {
-        method: 'POST',
-        headers,
-        credentials: 'include',
-      },
+    const { data: result } = await api.post<InspectionPhoto>(
+      `/inspections/${sessionId}/photos/upload?observation_id=${observationId}`,
+      formData,
     );
 
-    if (!response.ok) {
-      throw new Error(`Error uploading photo: ${response.statusText}`);
-    }
-
-    return response.json();
+    return result;
   },
 
   async finalizeSession(sessionId: string): Promise<InspectionSession> {

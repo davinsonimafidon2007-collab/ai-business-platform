@@ -210,9 +210,6 @@ class SearchResultItem(BaseModel):
     )
 
 
-    risk_adjusted_profit: float = Field(0.0, description="Beneficio ajustado por riesgo/confianza")
-
-
 class ProviderIssueSchema(BaseModel):
     """Provider que falló durante la búsqueda (SEARCH.DIAG.1)."""
 

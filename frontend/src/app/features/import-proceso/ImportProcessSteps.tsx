@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
+import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   getProceso,
@@ -540,7 +541,7 @@ function PreguntasAleman({
               {p.es}
             </button>
             <span className="text-[10px] font-mono text-secondary-400">
-              "{p.de}"
+              &quot;{p.de}&quot;
             </span>
           </div>
         ))}
@@ -573,11 +574,13 @@ function PasoCard({
   proceso,
   candidateId,
   queryClient,
+  highlight,
 }: {
   paso: PasoConfig;
   proceso: ImportProcess;
   candidateId: string;
   queryClient: ReturnType<typeof useQueryClient>;
+  highlight?: boolean;
 }) {
   const existente = proceso.pasos.find((p) => p.clave === paso.clave);
   const cbs = existente?.checkboxes ?? paso.checkboxes.map((cb) => ({ ...cb, completado: false }));
@@ -640,7 +643,13 @@ function PasoCard({
   const pct = total > 0 ? Math.round((completadas / total) * 100) : 0;
 
   return (
-    <div className="rounded-lg border border-secondary-200 bg-secondary-50 p-5 dark:border-secondary-700 dark:bg-secondary-900/40 mb-6">
+    <div
+      className={`rounded-lg border p-5 mb-6 ${
+        highlight
+          ? "border-primary-500 bg-primary-50/30 dark:border-primary-400 dark:bg-primary-900/10 shadow-[0_0_0_2px_rgba(99,102,241,0.5)]"
+          : "border-secondary-200 bg-secondary-50 dark:border-secondary-700 dark:bg-secondary-900/40"
+      }`}
+    >
       <div className="flex flex-wrap justify-between items-start mb-4 gap-4">
         <div>
           <h3 className="text-lg font-bold text-secondary-900 dark:text-secondary-100 mb-1">
@@ -777,6 +786,9 @@ export default function ImportProcessSteps({
     }
   }, [proceso, isLoading, upsertMut]);
 
+  const [stepToHighlight, setStepToHighlight] = useState<string | null>(null);
+  const stepRef = useRef<Record<string, HTMLDivElement>>({});
+
   if (isLoading) {
     return (
       <div className="space-y-6">
@@ -815,6 +827,32 @@ export default function ImportProcessSteps({
     const ex = proceso.pasos.find((x) => x.clave === p.clave);
     return ex?.estado === "completado";
   }).length;
+
+  // --- Tarjeta "Te falta ahora": primer paso con checkboxes pendientes ---
+  const pasoPendienteConfig = PASOS_IMPORTACION.find((p) => {
+    const ex = proceso.pasos.find((x) => x.clave === p.clave);
+    return ex && ex.estado !== "completado";
+  });
+  const pasoPendienteItem = pasosConConfig.find(
+    (p) => p.clave === pasoPendienteConfig?.clave
+  );
+  const pendientesActuales =
+    pasoPendienteItem?.existente?.checkboxes.filter((cb) => !cb.completado) ??
+    (pasoPendienteConfig?.checkboxes.map((cb) => ({
+      id: cb.id,
+      texto: cb.texto,
+      completado: false,
+    })) ?? []);
+  const irAPaso = (clave: string) => {
+    setStepToHighlight(clave);
+    setTimeout(() => {
+      const el = stepRef.current[clave];
+      if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 50);
+  };
+
+  // --- Tarjeta "Lo que te cuesta": gastos fijos del perfil España ---
+  const GASTOS_FIJOS_ESTIMADOS = 2220; // transporte 1200 + matriculación 450 + ITV 90 + gestoría 280 + otros 200
 
   return (
     <div className="space-y-6">
@@ -868,14 +906,120 @@ export default function ImportProcessSteps({
         )}
       </div>
 
+      {/* Tarjeta "Te falta ahora" */}
+      {pasoPendienteConfig && pendientesActuales.length > 0 && (
+        <div
+          ref={(el) => {
+            if (el) stepRef.current[pasoPendienteConfig?.clave ?? ""] = el;
+          }}
+          id={`paso-${pasoPendienteConfig?.clave}`}
+          className="rounded-lg border border-secondary-200 bg-secondary-50 p-4 dark:border-secondary-700 dark:bg-secondary-900/40 mb-6"
+        >
+          <div className="flex flex-wrap justify-between items-start mb-3">
+            <div>
+              <h3 className="text-lg font-bold text-secondary-900 dark:text-secondary-100 mb-1">
+                Te falta ahora
+              </h3>
+              <p className="text-sm text-secondary-500 dark:text-secondary-400">
+                Comprueba estos puntos antes de continuar con{" "}
+                <strong>{pasoPendienteConfig?.etiqueta ?? ""}</strong>.
+              </p>
+            </div>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => irAPaso(pasoPendienteConfig?.clave ?? "")}
+            >
+              Seguir con este paso
+            </Button>
+          </div>
+          <ul className="list-disc pl-5 space-y-1 text-sm text-secondary-700 dark:text-secondary-300">
+            {pendientesActuales.slice(0, 6).map((cb) => (
+              <li key={cb.id}>{cb.texto}</li>
+            ))}
+            {pendientesActuales.length > 6 && (
+              <li className="text-xs text-secondary-500">
+                Y {pendientesActuales.length - 6} más…
+              </li>
+            )}
+          </ul>
+        </div>
+      )}
+
+      {/* Tarjeta "Lo que te cuesta" */}
+      <div className="rounded-lg border border-secondary-200 bg-secondary-50 p-4 dark:border-secondary-700 dark:bg-secondary-900/40 mb-6">
+        <div className="flex justify-between items-baseline mb-3">
+          <h3 className="text-lg font-bold text-secondary-900 dark:text-secondary-100">
+            Lo que te cuesta
+          </h3>
+          <span className="text-xs font-medium text-secondary-400">
+            Gastos fijos estimados (perfil España)
+          </span>
+        </div>
+        <table className="w-full text-sm text-secondary-700 dark:text-secondary-300">
+          <tbody>
+            <tr className="border-b border-secondary-100 dark:border-secondary-700/40">
+              <td className="py-2">
+                Transporte puerta a puerta DE → ES
+              </td>
+              <td className="py-2 text-right font-medium">1.200 €</td>
+            </tr>
+            <tr className="border-b border-secondary-100 dark:border-secondary-700/40">
+              <td className="py-2">Matriculación + tasas DGT</td>
+              <td className="py-2 text-right font-medium">450 €</td>
+            </tr>
+            <tr className="border-b border-secondary-100 dark:border-secondary-700/40">
+              <td className="py-2">ITV de importación</td>
+              <td className="py-2 text-right font-medium">90 €</td>
+            </tr>
+            <tr className="border-b border-secondary-100 dark:border-secondary-700/40">
+              <td className="py-2">Gestoría + transferencia</td>
+              <td className="py-2 text-right font-medium">280 €</td>
+            </tr>
+            <tr className="border-b border-secondary-100 dark:border-secondary-700/40">
+              <td className="py-2">Otros (seguro tránsito, imprevistos)</td>
+              <td className="py-2 text-right font-medium">200 €</td>
+            </tr>
+            <tr className="border-t border-secondary-200 pt-2">
+              <td className="py-2 text-secondary-500">
+                Total gastos fijos
+              </td>
+              <td className="py-2 text-right font-bold text-secondary-900 dark:text-secondary-100">
+                {GASTOS_FIJOS_ESTIMADOS.toLocaleString("es-ES")} €
+              </td>
+            </tr>
+          </tbody>
+        </table>
+        <p className="mt-3 text-xs text-secondary-500 dark:text-secondary-400">
+          A estos gastos fijos se suman los impuestos y comisiones variables
+          (sobre el precio de compra) y el propio precio del coche. Usa la{" "}
+          <Link
+            href="/import-calculator"
+            className="text-primary-600 underline hover:text-primary-400 dark:text-primary-400"
+          >
+            calculadora de importación
+          </Link>{" "}
+          para obtener el total exacto con tu precio real.
+        </p>
+      </div>
+
       {pasosConConfig.map((config) => (
-        <PasoCard
+        <div
+          ref={(el) => {
+            if (el) stepRef.current[config.clave] = el;
+          }}
           key={config.clave}
-          paso={config}
-          proceso={proceso}
-          candidateId={candidateId}
-          queryClient={queryClient}
-        />
+          id={`paso-${config.clave}`}
+        >
+          <PasoCard
+            key={config.clave}
+            paso={config}
+            proceso={proceso}
+            candidateId={candidateId}
+            queryClient={queryClient}
+            highlight={stepToHighlight === config.clave}
+          />
+        </div>
       ))}
     </div>
   );

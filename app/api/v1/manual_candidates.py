@@ -333,39 +333,6 @@ async def upload_images(candidate_id: str, files: list[UploadFile] = File(...), 
     return {"candidate": _read(candidate), "added": added, "duplicates": duplicates, "extraction": "not_started"}
 
 
-@router.get("/global-ranking", include_in_schema=False)
-async def global_ranking_route(
-    max_purchase_price: float | None = None,
-    brand: str | None = None,
-    model: str | None = None,
-    fuel_type: str | None = None,
-    transmission: str | None = None,
-    min_year: int | None = None,
-    max_year: int | None = None,
-    max_age_years: int | None = None,
-    min_mileage: int | None = None,
-    max_mileage: int | None = None,
-    vehicle_category: str | None = None,
-    session: AsyncSession = Depends(get_db_session),
-    user: User = Depends(get_current_user),
-) -> dict[str, Any]:
-    return await global_ranking(
-        max_purchase_price=max_purchase_price,
-        brand=brand,
-        model=model,
-        fuel_type=fuel_type,
-        transmission=transmission,
-        min_year=min_year,
-        max_year=max_year,
-        max_age_years=max_age_years,
-        min_mileage=min_mileage,
-        max_mileage=max_mileage,
-        vehicle_category=vehicle_category,
-        session=session,
-        user=user,
-    )
-
-
 @router.get("/{candidate_id}/images/{image_id}")
 async def get_candidate_image(
     candidate_id: str,
