@@ -87,15 +87,13 @@ jobs:
       - name: Alembic upgrade idempotent
         run: uv run --no-sync alembic upgrade head
 
-      # COV.GATE.1 — gate solo sobre módulos críticos (económico + auth), no
-      # sobre el monorepo entero. Actual: ~97 %; el 70 % es piso de disciplina.
-      - name: Unit tests + coverage gate (critical modules)
+      # COV.GATE.1 (P008) — gate de cobertura sobre TODO el paquete app, no
+      # solo módulos críticos. Actual: ~79 % (unit); el 70 % es piso de
+      # disciplina y deja margen frente a variación de CI.
+      - name: Unit tests + coverage gate (todo el paquete app)
         run: |
           uv run --no-sync python -m pytest tests/unit -q --tb=line \
-            --cov=app.services.profit_analyzer \
-            --cov=app.services.opportunity_finder \
-            --cov=app.services.auth_service \
-            --cov=app.dependencies.auth \
+            --cov=app \
             --cov-report=term-missing \
             --cov-fail-under=70
 
