@@ -14,6 +14,7 @@ from app.models.base import Base
 
 if TYPE_CHECKING:
     from app.models.import_expediente import ImportExpediente
+    from app.models.import_proceso import ImportProcess
 
 
 class ManualCandidate(Base):
@@ -34,6 +35,9 @@ class ManualCandidate(Base):
     images: Mapped[list[ManualCandidateImage]] = relationship("ManualCandidateImage", back_populates="candidate", cascade="all, delete-orphan")
     import_expediente: Mapped[ImportExpediente | None] = relationship(
         "ImportExpediente", back_populates="candidate", uselist=False, cascade="all, delete-orphan"
+    )
+    import_proceso: Mapped[ImportProcess | None] = relationship(
+        "ImportProcess", back_populates="candidate", uselist=False, cascade="all, delete-orphan"
     )
 
     @property

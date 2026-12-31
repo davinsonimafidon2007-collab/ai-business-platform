@@ -22,6 +22,7 @@ from app.api.v1.dashboard import router as dashboard_router
 from app.api.v1.deals import router as deals_router
 from app.api.v1.import_calculator import router as import_calculator_router
 from app.api.v1.import_expediente import router as import_expediente_router
+from app.api.v1.import_proceso import router as import_proceso_router
 from app.api.v1.manual_candidates import router as manual_candidates_router
 from app.api.v1.metrics import router as metrics_router
 from app.api.v1.mobile import router as mobile_router
@@ -59,6 +60,7 @@ api_router.include_router(mobile_router)
 api_router.include_router(manual_candidates_router)
 api_router.include_router(import_calculator_router)
 api_router.include_router(import_expediente_router)
+api_router.include_router(import_proceso_router)
 api_router.include_router(vehicles_provider_router)
 api_router.include_router(opportunities_router)
 api_router.include_router(deals_router)

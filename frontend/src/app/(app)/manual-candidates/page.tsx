@@ -22,6 +22,7 @@ import {
   type ImportExpediente,
 } from "@/app/services/importExpediente";
 import { Button } from "@/app/components/ui/button";
+import ImportProcessSteps from "@/app/features/import-proceso/ImportProcessSteps";
 
 const FIELDS = [
   { key: "brand", label: "Marca" },
@@ -593,6 +594,9 @@ export default function ManualCandidatesPage() {
               </p>
             )}
           </div>
+
+          {/* Paso 7: Proceso de importación (9 pasos de verificación) */}
+          <ImportProcessSteps candidateId={candidateId} />
         </>
       )}
     </div>
