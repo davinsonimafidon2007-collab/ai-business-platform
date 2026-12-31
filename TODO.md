@@ -135,18 +135,54 @@ definido en `frontend/vitest.config.ts`):
 
 ---
 
-# NPM.SEC.1 — Actualización segura de dependencias
+# NPM.SEC.1 — Actualización segura de dependencias (estado P004)
 
-- [x] `npm audit fix` sin `--force` actualizó dependencias dentro de los rangos
-      existentes. `npm run lint`, `npm run test:coverage` y `npm run build`
-      pasan con Node 22.
-- [ ] Quedan 18 avisos de dependencias de producción (1 crítico, 12 altos,
-      5 moderados; 2026-12-28).
-- [ ] El crítico restante es `tar`, transitivo de `@capacitor/cli` 6.x; npm
-      ofrece resolverlo con Capacitor CLI 9, cambio mayor que requiere validar
-      compatibilidad antes de adoptarlo. También hay avisos altos que requieren
-      actualizaciones mayores de Firebase/next-pwa.
-- [ ] Migrar y verificar esas dependencias antes de exponer la app en una VPS.
+- [x] `npm audit fix` sin `--force`: no aplicó ningún cambio (todos los
+      restantes requieren `--force`, que implica Capacitor CLI 9 + zod 4,
+      cambios mayores).
+- [ ] Quedan 21 avisos de dependencias de producción (1 crítico `node-tar`,
+      12 altos entre ellos `zod`, 8 moderados; 2026-12-31).
+- [x] Justificación documentada en `docs/security.md` (§"Estado de los avisos
+      de dependencias (P004)"): `tar@6` es riesgo aceptado (solo extrae su
+      plantilla de confianza, no viaja en APK/bundle; `tar@7` rompe
+      `@capacitor/cli@6`); `zod` y moderados quedan para la migración mayor.
+- [ ] Migrar a Capacitor 9 + zod 4 y verificar en dispositivo real antes de
+      exponer la app en una VPS (bloquea P007, no el flujo de importación
+      personal en local).
+
+---
+# Roadmap P001–P010 — estado de ejecución (2026-12-31)
+
+## Hecho (commitado localmente, pendiente de `git push` tras aprobación)
+- [x] P001 — `ES_DATA_MODE=live` por defecto en `.env.example` +
+  `docker-compose.prod.yml`; fail-fast producción+fixture en
+  `app/core/config.py`; test `tests/unit/test_es_data_mode_production_fail_fast.py`.
+- [x] P002 — Visión simulada: `InspectionPage.tsx` ya muestra aviso inequívoco
+  cuando `simulated=true` (MockVisionProvider sin claves de IA).
+- [x] P004 — Avisos npm justificados como riesgo aceptado en `docs/security.md`;
+  resolución = migración Capacitor 9 + zod 4 (tarea pre-VPS).
+- [x] P008 — CI `ci.yml`: gate de cobertura ahora sobre todo `app`
+  (`--cov=app --cov-fail-under=70`, actual ~79 %), no solo 4 módulos críticos.
+
+## Verificado / sin cambio de código (docs ya cubren el requisito)
+- [x] P003 — Seguridad VPS: `docs/deployment.md` §3-bis y `docs/security.md`
+  documentan `AUTH_DISABLED=false` + reverse proxy/Caddy para despliegue
+  público; fall-fast `production`+`AUTH_DISABLED=true` preservado.
+- [x] P010 — Límites de uso personal: `README.md` "Límites importantes" +
+  `AGENTS.md`; estimaciones no son asesoramiento fiscal/mecánico.
+
+## Pendiente (requiere recursos externos del usuario)
+- [ ] P005 — Verificación en dispositivo real: `http://192.168.1.138:8000/api/v1/health`
+  desde Chrome móvil y rebuild APK con `.env.local` (IP LAN).
+- [ ] P006 — Smoke live AS24 `scripts/smoke_as24_live.py` (necesita red real a
+  autoscout24.de; bloqueado en este entorno de sandbox).
+- [ ] P007 — Despliegue VPS real: `docker-compose.prod.yml` + `.env.personal`
+  con secrets propios (DOMAIN, JWT_SECRET_KEY, POSTGRES_*, REDIS_PASSWORD);
+  último intento falló por secrets ausentes.
+
+## Residual (ops, no código)
+- [ ] (opcional) SMTP real — solo si quieres alertas por email
+- [ ] (opcional) Firebase — solo si quieres Google login (irrelevante sin auth)
 
 ---
 
