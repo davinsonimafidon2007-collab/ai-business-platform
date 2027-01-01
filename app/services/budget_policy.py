@@ -16,7 +16,7 @@ class BudgetPlan:
     max_purchase_price: float
 
 
-def build_budget_plan(total_budget: float, *, profile_name: str = "SPAIN", reserve_amount: float | None = None, reserve_percentage: float = 0.15) -> BudgetPlan:
+def build_budget_plan(total_budget: float, *, profile_name: str = "SPAIN", reserve_amount: float | None = None, reserve_percentage: float = 0.0) -> BudgetPlan:
     if total_budget <= 0:
         raise ValueError("total_budget debe ser mayor que cero")
     if reserve_amount is not None and reserve_amount < 0:

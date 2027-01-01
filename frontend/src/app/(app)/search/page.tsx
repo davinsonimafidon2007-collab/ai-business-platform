@@ -90,7 +90,7 @@ function SearchPageInner() {
       query: filters.query.trim() || "*",
       total_budget: filters.total_budget ?? null,
       reserve_amount: filters.reserve_amount ?? null,
-      reserve_percentage: filters.reserve_percentage != null ? filters.reserve_percentage / 100 : 0.15,
+      reserve_percentage: filters.reserve_percentage != null ? filters.reserve_percentage / 100 : 0,
       profile: filters.cost_profile || "SPAIN",
       filters: {
         brand: filters.brand || undefined,

@@ -206,6 +206,20 @@ class SearchOrchestrator:
                 "max_results": min(request.max_results * 4, 200),
             })
 
+        # Reserva por defecto para el perfil de importación de España: la
+        # estimación de mercado (precio de reventa en España) solo usa
+        # sources españoles reales (coches.net y AutoScout24.es) — nunca
+        # estimaciones inventadas ni precios alemanes convertidos. El usuario
+        # puede anularlo pasando comparable_providers explícito en la
+        # petición.
+        if (
+            request.comparable_providers is None
+            and self._import_cost_profile.upper() in {"SPAIN", "ES"}
+        ):
+            request = request.model_copy(
+                update={"comparable_providers": ["coches_net", "autoscout24_es"]}
+            )
+
         # Pasada 1: con los filtros originales (incluye budget_max si hay
         # total_budget).
         results = await self._search_pass(request)

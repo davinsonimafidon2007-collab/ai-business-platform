@@ -10,6 +10,7 @@ from app.agents.budget_search_agent import BudgetSearchAgent
 from app.api.v1.dependencies import get_search_engine_service
 from app.dependencies.auth import get_current_user
 from app.main import app
+from app.config.import_costs import get_profile
 from app.models.search import SearchEngineResult, SearchResult, SearchSummary
 from app.models.user import User
 
@@ -73,8 +74,18 @@ def test_reserve_is_removed_before_calculating_purchase_limit():
     without_reserve = agent.calculate_max_purchase_price(15000, reserve_percentage=0)
     with_reserve = agent.calculate_max_purchase_price(15000, reserve_percentage=15)
     assert with_reserve < without_reserve
+
+    profile = get_profile("SPAIN")
+    fixed_costs = (
+        profile.transport_cost
+        + profile.registration_cost
+        + profile.inspection_cost
+        + profile.paperwork_cost
+        + profile.miscellaneous_cost
+    )
+    variable_rate = profile.tax_rate + profile.commission_rate + profile.repair_estimate_rate
     assert agent.calculate_max_purchase_price(15000, reserve_percentage=15) == pytest.approx(
-        (15000 * 0.85 - 2220) / 1.17, abs=0.01
+        (15000 * 0.85 - fixed_costs) / (1 + variable_rate), abs=0.01
     )
 
 
@@ -195,8 +206,8 @@ def test_budget_search_endpoint_runs_search(budget_search_api):
     assert payload["query"] == "VW Golf"
     assert payload["results"] == []
     assert payload["filtered_out_count"] == 0
-    assert payload["reserve_amount"] == 2250
-    assert payload["reserve_percentage"] == 15
+    assert payload["reserve_amount"] == 0.0
+    assert payload["reserve_percentage"] == 0
     assert payload["summary"]["total_results"] == 0
     assert len(fake.requests) == 1
     assert fake.requests[0].budget_max == payload["max_purchase_price"]

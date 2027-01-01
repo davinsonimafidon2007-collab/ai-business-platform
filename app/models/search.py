@@ -123,7 +123,7 @@ class SearchRequest(BaseModel):
     )
     total_budget: float | None = Field(default=None, ge=0)
     reserve_amount: float | None = Field(default=None, ge=0)
-    reserve_percentage: float = Field(default=0.15, ge=0, le=1)
+    reserve_percentage: float = Field(default=0.0, ge=0, le=1)
     cost_profile: str = Field(default="SPAIN", max_length=30)
 
     @field_validator("providers")

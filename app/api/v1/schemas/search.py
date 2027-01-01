@@ -95,7 +95,7 @@ class SearchAPIRequest(BaseModel):
     )
     total_budget: float | None = Field(None, gt=0, description="Capital total disponible")
     reserve_amount: float | None = Field(None, ge=0, description="Reserva fija")
-    reserve_percentage: float = Field(0.15, ge=0, le=1, description="Reserva como fracción del capital")
+    reserve_percentage: float = Field(0.0, ge=0, le=1, description="Reserva como fracción del capital")
     cost_profile: str = Field("SPAIN", max_length=30)
 
     def to_search_request(self) -> SearchRequest:

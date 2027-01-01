@@ -8,27 +8,27 @@
       "profile_name": "SPAIN",
       "purchase_price": 10000.0,
       "estimated_sale_price": 14000.0,
-      "expected_total_cost": 13920.0,
-      "expected_net_profit": 80.0,
-      "expected_roi_percentage": 0.57
+      "expected_total_cost": 11340.0,
+      "expected_net_profit": 2660.0,
+      "expected_roi_percentage": 23.46
     },
     {
       "id": "spain_18k_24k",
       "profile_name": "SPAIN",
       "purchase_price": 18000.0,
       "estimated_sale_price": 24000.0,
-      "expected_total_cost": 23280.0,
-      "expected_net_profit": 720.0,
-      "expected_roi_percentage": 3.09
+      "expected_total_cost": 19340.0,
+      "expected_net_profit": 4660.0,
+      "expected_roi_percentage": 24.10
     },
     {
       "id": "es_alias_18k_24k",
       "profile_name": "ES",
       "purchase_price": 18000.0,
       "estimated_sale_price": 24000.0,
-      "expected_total_cost": 23280.0,
-      "expected_net_profit": 720.0,
-      "expected_roi_percentage": 3.09,
+      "expected_total_cost": 19340.0,
+      "expected_net_profit": 4660.0,
+      "expected_roi_percentage": 24.10,
       "note": "Debe coincidir con SPAIN 18k/24k"
     },
     {

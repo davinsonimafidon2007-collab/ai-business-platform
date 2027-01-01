@@ -77,8 +77,15 @@ class MarketEstimatorStub:
             comparable_count=self.comparable_count,
         )
 
-    async def estimate_async(self, vehicle: object) -> MarketEstimation:
-        """Versión async para compatibilidad con el orquestador."""
+    async def estimate_async(
+        self, vehicle: object, comparable_providers: list[str] | None = None
+    ) -> MarketEstimation:
+        """Versión async para compatibilidad con el orquestador.
+
+        ``comparable_providers`` se acepta (el estimador real lo usa para
+        acotar las sources de comparables); el stub devuelve siempre la
+        estimación fija.
+        """
         return self.estimate(vehicle)
 
 

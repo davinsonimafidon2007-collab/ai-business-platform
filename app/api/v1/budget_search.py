@@ -27,7 +27,7 @@ router = APIRouter(prefix="/budget-search", tags=["budget-search"])
 class BudgetSearchRequest(BaseModel):
     total_budget: float = Field(..., gt=0, description="Capital total disponible (EUR)")
     reserve_percentage: float = Field(
-        15.0, ge=0, le=50, description="Reserva de contingencia (porcentaje del presupuesto)"
+        0.0, ge=0, le=50, description="Reserva de contingencia (porcentaje del presupuesto)"
     )
     profit_margin_min: float = Field(0.0, ge=0, description="Beneficio neto mínimo postventa (EUR)")
     profile: str = Field("SPAIN", description="Perfil de costes (SPAIN, GERMANY, etc.)")

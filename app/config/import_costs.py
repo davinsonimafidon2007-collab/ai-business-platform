@@ -281,24 +281,32 @@ FRANCE_PROFILE: Final[ImportCostProfile] = ImportCostProfile(
 
 SPAIN_PROFILE: Final[ImportCostProfile] = ImportCostProfile(
     # Destino España, origen habitual Alemania (carretera ~1500–2500 km)
-    # Costes fijos totales = 1500 € (optimista, per usuario)
+    # Costes fijos reales (sin % inventados sobre la compra):
+    # transporte puerta a puerta, ITV importación, tasa DGT + placas +
+    # IVTM prorrateado, gestoría/transferencia y seguro de tránsito 1 día.
+    # El IEDMT (Modelo 576) se calcula por vehículo en ProfitAnalyzer según
+    # tramos reales de CO₂ (0% hasta 120 g/km, luego 4,75 / 9,75 / 14,75 %),
+    # no como porcentaje fijo sobre el precio del anuncio.
     transport_cost=900.0,        # transporte puerta a puerta DE→ES
-    registration_cost=225.0,     # matriculación + tasas DGT (-50% familia numerosa)
-    inspection_cost=90.0,        # ITV / inspección
+    registration_cost=150.0,     # tasa DGT + placas + IVTM prorrateado (familia numerosa -50 % en tasas)
+    inspection_cost=90.0,        # ITV / inspección de importación
     paperwork_cost=140.0,        # gestoría + transferencia (-50% familia numerosa)
-    miscellaneous_cost=145.0,    # seguro tránsito (seguro 1 día ~60€) + imprevistos
-    # IVA/impuestos simplificados (particular/VO): ~10 % efectivo sobre compra
-    # (empresa + IVA 21 % pleno requerirá perfil distinto en B.2)
-    tax_rate=0.10,
-    commission_rate=0.04,        # intermediación / comprador profesional
-    repair_estimate_rate=0.03,   # buffer cosmético/mecánico
+    miscellaneous_cost=60.0,     # seguro de tránsito 1 día (necesario para pasar ITV)
+    # Dentro de la UE, vehículo usado: no hay IVA/ITP plano sobre la compra
+    # en España (el IVA alemán ya va en el precio del profesional; particular
+    # puede tener ITP según comunidad, no modelado como % fijo). No hay
+    # comisión legal ni % de reparación obligatorio: esos corren por cuenta
+    # del usuario si los contrata.
+    tax_rate=0.0,
+    commission_rate=0.0,
+    repair_estimate_rate=0.0,
     risk_high_roi_threshold=0.14,
     risk_low_roi_threshold=0.05,
     risk_high_profit_threshold=3500.0,
     risk_low_profit_threshold=700.0,
     risk_high_cost_ratio_threshold=0.30,
     risk_low_cost_ratio_threshold=0.12,
-    applies_iedmt=True,  # destino España: IEDMT por CO₂ sobre la compra
+    applies_iedmt=True,  # destino España: IEDMT real por tramos de CO₂ en ProfitAnalyzer
 )
 
 PORTUGAL_PROFILE: Final[ImportCostProfile] = ImportCostProfile(

@@ -93,8 +93,8 @@ def test_json_values_match_embedded_defaults() -> None:
 
 def test_profiles_loaded_from_file() -> None:
     p = get_profile("SPAIN")
-    assert p.transport_cost == 1200.0
-    assert p.registration_cost == 450.0
+    assert p.transport_cost == 900.0
+    assert p.registration_cost == 150.0
 
 
 def test_missing_data_file_falls_back(monkeypatch) -> None:
@@ -212,19 +212,20 @@ class _Vehicle:
 def test_regression_spain_net_profit_and_total_costs() -> None:
     """Perfil SPAIN, compra 10.000, venta 14.000.
 
-    Cifras a mano desde las constantes actuales:
-        fijos  = 1200 + 450 + 90 + 280 + 200 = 2220
-        vars   = 1000 (IVA 10%) + 400 (comisión 4%) + 300 (reparación 3%) = 1700
-        total  = 10000 + 2220 + 1700 = 13920
-        net    = 14000 - 13920 = 80
+    Cifras a mano desde las constantes actuales (perfil SPAIN revisado, sin % inventados):
+        fijos  = 900 + 150 + 90 + 140 + 60 = 1340
+        vars   = 0 (sin IVA plano, sin comisión, sin % reparación)
+        IEDMT  = 0 (sin datos de CO₂ en el fixture)
+        total  = 10000 + 1340 + 0 = 11340
+        net    = 14000 - 11340 = 2660
     """
     a = ProfitAnalyzer().analyze(
         _Vehicle(10000.0), profile_name="SPAIN", estimated_sale_price=14000.0
     )
-    assert a.total_cost == pytest.approx(13920.0)
-    assert a.net_profit == pytest.approx(80.0, abs=0.01)
-    assert a.cost_breakdown.total_fixed_costs == pytest.approx(2220.0)
-    assert a.cost_breakdown.total_variable_costs == pytest.approx(1700.0)
+    assert a.total_cost == pytest.approx(11340.0)
+    assert a.net_profit == pytest.approx(2660.0, abs=0.01)
+    assert a.cost_breakdown.total_fixed_costs == pytest.approx(1340.0)
+    assert a.cost_breakdown.total_variable_costs == pytest.approx(0.0)
 
 
 def test_regression_portugal_net_profit_and_total_costs() -> None:
@@ -253,8 +254,8 @@ def test_regression_spain_components_labels_present() -> None:
     assert comps["registration_cost"]["label"] == "Matriculación"
     assert comps["inspection_cost"]["amount"] == pytest.approx(90.0)
     assert comps["taxes"]["label"] == "Impuestos (sobre compra)"
-    assert comps["repair_estimate"]["amount"] == pytest.approx(300.0)
+    assert comps["repair_estimate"]["amount"] == pytest.approx(0.0)
     # as_dict incluye todos los campos del breakdown
     flat = a.cost_breakdown.as_dict()
-    assert flat["total_cost"] == pytest.approx(13920.0)
+    assert flat["total_cost"] == pytest.approx(11340.0)
     assert "transport_cost" in flat

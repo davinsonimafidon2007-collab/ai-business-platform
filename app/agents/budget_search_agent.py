@@ -47,7 +47,7 @@ class BudgetSearchAgent(BaseAgent[BudgetSearchAgentInput, BudgetSearchAgentOutpu
         self._search_engine = search_engine
         self.profile_name = profile_name
 
-    def calculate_max_purchase_price(self, total_budget: float, *, reserve_amount: float | None = None, reserve_percentage: float = 0.15) -> float:
+    def calculate_max_purchase_price(self, total_budget: float, *, reserve_amount: float | None = None, reserve_percentage: float = 0.0) -> float:
         """Calcula el precio máximo de compra del vehículo.
 
         Resta del capital total los costes fijos del perfil de importación
